@@ -3,12 +3,13 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\KasirController;
-use App\Http\Controllers\LayananController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\LayananController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\PelangganDashboardController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PetugasController;
+use App\Http\Controllers\StaffApprovalController;
 use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
@@ -31,16 +32,25 @@ Route::get('/nota/{kode_invoice}', [TrackingController::class, 'notaPublic'])->n
 // --- Guest Authentication Routes ---
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/karyawan/login', [AuthController::class, 'showEmployeeLogin'])->name('karyawan.login');
+    Route::post('/karyawan/login', [AuthController::class, 'employeeLogin'])->name('karyawan.login.submit');
 
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+    Route::get('/karyawan/register', [AuthController::class, 'showEmployeeRegister'])->name('karyawan.register');
+    Route::post('/karyawan/register', [AuthController::class, 'registerEmployee'])->name('karyawan.register.submit');
+    Route::get('/verifikasi-email', [AuthController::class, 'showOtp'])->name('otp.show');
+    Route::post('/verifikasi-email', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1')->name('otp.verify');
+    Route::post('/verifikasi-email/kirim-ulang', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1')->name('otp.resend');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
 // --- 1. Role: OWNER (Fokus Keuangan, Layanan, Karyawan) ---
 Route::prefix('owner')->name('owner.')->middleware(['auth', 'role:owner'])->group(function () {
+    Route::get('/pendaftar-karyawan', [StaffApprovalController::class, 'index'])->name('staff-applications.index');
+    Route::patch('/pendaftar-karyawan/{user}', [StaffApprovalController::class, 'update'])->name('staff-applications.update');
     Route::get('/dashboard', [OwnerController::class, 'dashboard'])->name('dashboard');
 
     // CRUD Karyawan (Kasir & Petugas)

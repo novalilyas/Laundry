@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\RegistrationOtpMail;
 use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -10,123 +11,248 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    /**
-     * Display the login page.
-     */
     public function showLogin(): View|RedirectResponse
+    {
+        return $this->loginPage(false);
+    }
+
+    public function showEmployeeLogin(): View|RedirectResponse
+    {
+        return $this->loginPage(true);
+    }
+
+    private function loginPage(bool $employee): View|RedirectResponse
     {
         if (Auth::check()) {
             return $this->redirectBasedOnRole(Auth::user()->role);
         }
 
-        return view('auth.login');
+        return view('auth.login', ['employee' => $employee]);
     }
 
-    /**
-     * Handle login authentication.
-     */
     public function login(Request $request): RedirectResponse
+    {
+        return $this->authenticate($request, false);
+    }
+
+    public function employeeLogin(Request $request): RedirectResponse
+    {
+        return $this->authenticate($request, true);
+    }
+
+    private function authenticate(Request $request, bool $employee): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        $remember = $request->boolean('remember');
-
-        if (Auth::attempt($credentials, $remember)) {
-            $user = Auth::user();
-
-            if (!$user->is_active) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-
-                return back()->withErrors([
-                    'email' => 'Akun Anda dinonaktifkan. Silakan hubungi manajemen Klean Glass Laundry.',
-                ]);
-            }
-
-            $request->session()->regenerate();
-
-            return $this->redirectBasedOnRole($user->role)
-                ->with('success', 'Selamat datang kembali, ' . $user->name . '!');
+        $user = User::where('email', $credentials['email'])->first();
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+            return back()->withInput($request->only('email', 'remember'))->withErrors([
+                'email' => 'Kombinasi email dan password tidak sesuai dengan catatan kami.',
+            ]);
         }
 
-        return back()->withInput($request->only('email', 'remember'))->withErrors([
-            'email' => 'Kombinasi email dan password tidak sesuai dengan catatan kami.',
-        ]);
+        $isEmployee = in_array($user->role, [User::ROLE_OWNER, User::ROLE_KASIR, User::ROLE_PETUGAS], true);
+        if ($isEmployee !== $employee) {
+            return back()->withInput($request->only('email', 'remember'))->withErrors([
+                'email' => $employee
+                    ? 'Akun ini milik pelanggan. Silakan gunakan halaman login pelanggan.'
+                    : 'Akun ini milik karyawan. Silakan gunakan halaman login karyawan.',
+            ]);
+        }
+
+        if (! $user->is_active) {
+            return back()->withErrors(['email' => 'Akun Anda dinonaktifkan. Silakan hubungi manajemen Klean Glass Laundry.']);
+        }
+
+        if ($user->emailOtp()->whereNull('verified_at')->exists()) {
+            return back()->withInput($request->only('email', 'remember'))->withErrors([
+                'email' => 'Email belum diverifikasi. Masukkan kode OTP yang dikirim saat pendaftaran.',
+            ]);
+        }
+
+        if ($user->approval_status === 'pending') {
+            return back()->withInput($request->only('email', 'remember'))->withErrors([
+                'email' => 'Email terverifikasi. Akun karyawan Anda masih menunggu persetujuan Owner.',
+            ]);
+        }
+
+        if ($user->approval_status === 'rejected') {
+            return back()->withInput($request->only('email', 'remember'))->withErrors([
+                'email' => 'Pendaftaran akun karyawan Anda ditolak oleh Owner.',
+            ]);
+        }
+
+        Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
+
+        return $this->redirectBasedOnRole($user->role)
+            ->with('success', 'Selamat datang kembali, '.$user->name.'!');
     }
 
-    /**
-     * Display customer self-registration page.
-     */
     public function showRegister(): View|RedirectResponse
+    {
+        return $this->registrationPage('customer');
+    }
+
+    public function showEmployeeRegister(): View|RedirectResponse
+    {
+        return $this->registrationPage('employee');
+    }
+
+    private function registrationPage(string $type): View|RedirectResponse
     {
         if (Auth::check()) {
             return $this->redirectBasedOnRole(Auth::user()->role);
         }
 
-        return view('auth.register');
+        return view('auth.register', ['type' => $type]);
     }
 
-    /**
-     * Handle customer registration.
-     */
     public function register(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        return $this->createAccount($request, User::ROLE_PELANGGAN);
+    }
+
+    public function registerEmployee(Request $request): RedirectResponse
+    {
+        return $this->createAccount($request, 'employee');
+    }
+
+    private function createAccount(Request $request, string $role): RedirectResponse
+    {
+        $rules = [
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:25'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
-            'address' => ['nullable', 'string', 'max:500'],
-        ]);
+        ];
+        if ($role === User::ROLE_PELANGGAN) {
+            $rules['address'] = ['nullable', 'string', 'max:500'];
+        } else {
+            $rules['role'] = ['required', 'string', 'in:kasir,petugas'];
+        }
+
+        $validated = $request->validate($rules);
+        $accountRole = $role === User::ROLE_PELANGGAN ? User::ROLE_PELANGGAN : $validated['role'];
 
         try {
-            DB::beginTransaction();
+            DB::transaction(function () use ($validated, $accountRole, &$user) {
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'phone' => $validated['phone'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => $accountRole,
+                    'is_active' => true,
+                    'approval_status' => $accountRole === User::ROLE_PELANGGAN ? 'approved' : 'pending',
+                ]);
 
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-                'password' => Hash::make($validated['password']),
-                'role' => User::ROLE_PELANGGAN,
-                'is_active' => true,
-            ]);
+                if ($accountRole === User::ROLE_PELANGGAN) {
+                    Customer::create([
+                        'user_id' => $user->id,
+                        'name' => $user->name,
+                        'phone' => $user->phone,
+                        'address' => $validated['address'] ?? null,
+                    ]);
+                }
 
-            Customer::create([
-                'user_id' => $user->id,
-                'name' => $user->name,
-                'phone' => $user->phone,
-                'address' => $validated['address'] ?? null,
-            ]);
+                $this->issueOtp($user);
+            });
+        } catch (\Throwable $e) {
+            Log::error('Registration Error: '.$e->getMessage());
 
-            DB::commit();
+            return back()->withInput($request->except(['password', 'password_confirmation']))
+                ->with('error', 'Terjadi kesalahan sistem saat memproses registrasi. Silakan coba kembali.');
+        }
 
+        $request->session()->put('pending_otp_user_id', $user->id);
+
+        return redirect()->route('otp.show')->with('success', 'Kode OTP 6 digit telah dikirim ke email Anda. Kode berlaku selama 5 menit.');
+    }
+
+    public function showOtp(Request $request): View|RedirectResponse
+    {
+        $user = User::find($request->session()->get('pending_otp_user_id'));
+        if (! $user) {
+            return redirect()->route('register')->with('error', 'Silakan daftar terlebih dahulu untuk menerima kode OTP.');
+        }
+
+        return view('auth.verify-otp', compact('user'));
+    }
+
+    public function verifyOtp(Request $request): RedirectResponse
+    {
+        $request->validate(['otp' => ['required', 'digits:6']]);
+        $user = User::find($request->session()->get('pending_otp_user_id'));
+        $otp = $user?->emailOtp;
+
+        if (! $user || ! $otp || $otp->verified_at || $otp->expires_at->isPast() || $otp->attempts >= 5) {
+            return back()->withErrors(['otp' => 'Kode OTP tidak berlaku. Silakan kirim ulang kode.']);
+        }
+
+        if (! Hash::check($request->string('otp')->toString(), $otp->otp_hash)) {
+            $otp->increment('attempts');
+
+            return back()->withErrors(['otp' => $otp->attempts >= 5
+                ? 'Batas percobaan tercapai. Silakan kirim ulang kode OTP.'
+                : 'Kode OTP tidak sesuai.']);
+        }
+
+        DB::transaction(function () use ($user, $otp) {
+            $otp->update(['verified_at' => now()]);
+            $user->update(['email_verified_at' => now()]);
+        });
+        $request->session()->forget('pending_otp_user_id');
+
+        if ($user->role === User::ROLE_PELANGGAN) {
             Auth::login($user);
             $request->session()->regenerate();
 
-            return redirect()->route('pelanggan.dashboard')
-                ->with('success', 'Pendaftaran akun pelanggan berhasil! Selamat datang di Klean Glass Laundry.');
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error('Registration Error: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString(),
-                'request' => $request->except(['password', 'password_confirmation']),
-            ]);
-
-            return back()->withInput()->with('error', 'Terjadi kesalahan sistem saat memproses registrasi: ' . $e->getMessage());
+            return redirect()->route('pelanggan.dashboard')->with('success', 'Email berhasil diverifikasi. Selamat datang di Klean Glass Laundry.');
         }
+
+        return redirect()->route('karyawan.login')->with('success', 'Email berhasil diverifikasi. Akun menunggu persetujuan Owner.');
     }
 
-    /**
-     * Handle user logout.
-     */
+    public function resendOtp(Request $request): RedirectResponse
+    {
+        $user = User::find($request->session()->get('pending_otp_user_id'));
+        if (! $user) {
+            return redirect()->route('register')->with('error', 'Silakan daftar terlebih dahulu untuk menerima kode OTP.');
+        }
+
+        $otp = $user->emailOtp;
+        if ($otp && $otp->last_sent_at && now()->lt($otp->last_sent_at->addSeconds(60))) {
+            return back()->withErrors(['otp' => 'Tunggu 60 detik sebelum meminta kode OTP baru.']);
+        }
+
+        $this->issueOtp($user);
+
+        return back()->with('success', 'Kode OTP baru telah dikirim. Kode sebelumnya tidak berlaku.');
+    }
+
+    private function issueOtp(User $user): void
+    {
+        $code = (string) random_int(100000, 999999);
+        $user->emailOtp()->updateOrCreate([], [
+            'otp_hash' => Hash::make($code),
+            'expires_at' => now()->addMinutes(5),
+            'attempts' => 0,
+            'last_sent_at' => now(),
+            'verified_at' => null,
+        ]);
+
+        Mail::to($user->email)->queue(new RegistrationOtpMail($user->name, $code));
+    }
+
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
@@ -136,9 +262,6 @@ class AuthController extends Controller
         return redirect()->route('login')->with('success', 'Anda telah berhasil logout.');
     }
 
-    /**
-     * Helper redirect based on role.
-     */
     protected function redirectBasedOnRole(string $role): RedirectResponse
     {
         return match ($role) {

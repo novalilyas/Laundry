@@ -15,8 +15,11 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const ROLE_OWNER = 'owner';
+
     public const ROLE_KASIR = 'kasir';
+
     public const ROLE_PETUGAS = 'petugas';
+
     public const ROLE_PELANGGAN = 'pelanggan';
 
     public const ROLES = [
@@ -33,6 +36,8 @@ class User extends Authenticatable
         'role',
         'phone',
         'is_active',
+        'approval_status',
+        'email_verified_at',
     ];
 
     protected $hidden = [
@@ -72,6 +77,11 @@ class User extends Authenticatable
     public function customer(): HasOne
     {
         return $this->hasOne(Customer::class, 'user_id');
+    }
+
+    public function emailOtp(): HasOne
+    {
+        return $this->hasOne(EmailOtp::class);
     }
 
     public function transactions(): HasMany

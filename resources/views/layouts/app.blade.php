@@ -69,6 +69,10 @@
                         <i data-lucide="user-cog" class="w-4 h-4 mr-3"></i>
                         Kelola Karyawan
                     </a>
+                    <a href="{{ route('owner.staff-applications.index') }}" class="flex items-center px-3 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('owner.staff-applications.*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:bg-slate-800/80 hover:text-white' }}">
+                        <i data-lucide="user-check" class="w-4 h-4 mr-3"></i>
+                        Persetujuan Pendaftar
+                    </a>
                     <a href="{{ route('owner.laporan.index') }}" class="flex items-center px-3 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('owner.laporan.*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:bg-slate-800/80 hover:text-white' }}">
                         <i data-lucide="line-chart" class="w-4 h-4 mr-3"></i>
                         Laporan Keuangan
