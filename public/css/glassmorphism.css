@@ -1,0 +1,116 @@
+/* Klean Glass Laundry: standalone dark glass theme, served locally. */
+:root {
+    color-scheme: dark;
+    --glass-page-start: #0f172a;
+    --glass-page-end: #1e293b;
+    --glass-surface: rgba(255, 255, 255, 0.08);
+    --glass-surface-strong: rgba(255, 255, 255, 0.12);
+    --glass-border: rgba(255, 255, 255, 0.15);
+    --glass-text: #f8fafc;
+    --glass-muted: #cbd5e1;
+    --glass-shadow: 0 18px 45px rgba(2, 6, 23, 0.32);
+}
+
+html { min-height: 100%; background: var(--glass-page-start); }
+body {
+    min-height: 100vh;
+    color: var(--glass-text);
+    background: linear-gradient(135deg, var(--glass-page-start), var(--glass-page-end));
+}
+body[class*="bg-slate-50"], body[class*="bg-white"] {
+    color: var(--glass-text);
+    background: linear-gradient(135deg, var(--glass-page-start), var(--glass-page-end));
+}
+
+/* Keep Tailwind layouts intact and adapt light surfaces to dark glass. */
+.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/80 {
+    background-color: var(--glass-surface) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+.bg-slate-50, .bg-slate-100, .bg-slate-200, .bg-gray-50, .bg-gray-100, .bg-gray-200, .bg-zinc-50, .bg-neutral-50 {
+    background-color: rgba(255, 255, 255, 0.045) !important;
+}
+.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-zinc-900, .text-neutral-900 {
+    color: #f8fafc !important;
+}
+.text-slate-700, .text-gray-700, .text-zinc-700, .text-neutral-700 { color: #e2e8f0 !important; }
+.text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500, .text-zinc-600, .text-zinc-500, .text-neutral-600 { color: #cbd5e1 !important; }
+.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200, .border-gray-300 {
+    border-color: var(--glass-border) !important;
+}
+.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-rose-50, .bg-rose-100, .bg-red-50,
+[class*="bg-blue-50/"], [class*="bg-indigo-50/"], [class*="bg-emerald-50/"], [class*="bg-amber-50/"], [class*="bg-rose-50/"] {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+}
+.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-indigo-600, .text-indigo-700, .text-indigo-800, .text-cyan-600, .text-cyan-700, .text-cyan-800 { color: #bfdbfe !important; }
+.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-green-700, .text-green-800 { color: #a7f3d0 !important; }
+.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-800 { color: #fde68a !important; }
+.text-rose-600, .text-rose-700, .text-rose-800, .text-red-800 { color: #fda4af !important; }
+.text-purple-600, .text-purple-700, .text-purple-900 { color: #d8b4fe !important; }
+.border-blue-100, .border-blue-200, .border-indigo-100, .border-emerald-100, .border-emerald-200,
+.border-amber-100, .border-amber-200, .border-rose-100, .border-rose-200 { border-color: var(--glass-border) !important; }
+
+/* Small standalone layout utilities for custom Blade components. */
+.glass-container { width: min(100% - 2rem, 80rem); margin-inline: auto; }
+.glass-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.glass-flex { display: flex; align-items: center; gap: 0.75rem; }
+.glass-stack { display: flex; flex-direction: column; gap: 1rem; }
+.glass-card, .glass-panel, .glass-surface {
+    color: var(--glass-text);
+    background: var(--glass-surface);
+    border: 1px solid var(--glass-border);
+    border-radius: 1rem;
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+.glass-card { padding: clamp(1rem, 2.5vw, 1.5rem); }
+.glass-panel { padding: 1rem; }
+.glass-heading { color: #f8fafc; font-weight: 700; letter-spacing: -0.025em; }
+
+input, select, textarea {
+    color: var(--glass-text);
+    background-color: rgba(15, 23, 42, 0.68);
+    border-color: var(--glass-border);
+}
+input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
+input:focus, select:focus, textarea:focus {
+    border-color: rgba(96, 165, 250, 0.8);
+    outline: 2px solid rgba(96, 165, 250, 0.3);
+    outline-offset: 1px;
+}
+select option { color: var(--glass-text); background-color: #1e293b; }
+
+.glass-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.625rem 1rem;
+    color: #fff;
+    font-weight: 600;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 0.75rem;
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.25);
+    transition: transform 160ms ease, filter 160ms ease;
+}
+.glass-button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.glass-button:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+
+.glass-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--glass-border); border-radius: 0.875rem; background: rgba(255, 255, 255, 0.035); }
+.glass-table { width: 100%; border-collapse: collapse; color: var(--glass-text); text-align: left; }
+.glass-table th, .glass-table td { padding: 0.75rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.glass-table th { color: #cbd5e1; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(255, 255, 255, 0.055); }
+.glass-table tbody tr:hover { background: rgba(255, 255, 255, 0.045); }
+.glass-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.625rem; color: #dbeafe; font-size: 0.75rem; font-weight: 600; background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(96, 165, 250, 0.28); border-radius: 9999px; }
+
+@media (max-width: 640px) {
+    .glass-container { width: min(100% - 1.25rem, 80rem); }
+    .glass-table th, .glass-table td { padding: 0.625rem 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

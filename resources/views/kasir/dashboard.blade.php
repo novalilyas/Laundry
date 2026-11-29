@@ -1,0 +1,212 @@
+@extends('layouts.app')
+
+@section('title', 'Dashboard Front Office Kasir')
+
+@section('content')
+<div class="space-y-6">
+    <!-- Top Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Order Hari Ini -->
+        <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 shadow-lg">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-400">Order Masuk Hari Ini</span>
+                <div class="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+                    <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                </div>
+            </div>
+            <div class="text-2xl font-black text-white tracking-tight">{{ $todayOrdersCount }} <span class="text-sm font-semibold text-slate-400">Transaksi</span></div>
+            <div class="text-[11px] text-slate-400 mt-2">
+                Kas Terkumpul: <strong class="text-emerald-400">Rp {{ number_format($todayCashCollected, 0, ',', '.') }}</strong>
+            </div>
+        </div>
+
+        <!-- Antrian & Proses -->
+        <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 shadow-lg">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-400">Status Operasional</span>
+                <div class="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </div>
+            </div>
+            <div class="flex items-baseline space-x-3">
+                <div>
+                    <span class="text-xl font-black text-white">{{ $countAntrian }}</span>
+                    <span class="text-[10px] text-slate-400 block">Antrean</span>
+                </div>
+                <span class="text-slate-600">/</span>
+                <div>
+                    <span class="text-xl font-black text-blue-400">{{ $countProses }}</span>
+                    <span class="text-[10px] text-slate-400 block">Diproses</span>
+                </div>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-2">Dikerjakan di ruang produksi</div>
+        </div>
+
+        <!-- Siap Diambil -->
+        <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 shadow-lg">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-400">Siap Diambil Pelanggan</span>
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                    <i data-lucide="package-check" class="w-4 h-4"></i>
+                </div>
+            </div>
+            <div class="text-2xl font-black text-emerald-400 tracking-tight">{{ $countSiapAmbil }} <span class="text-sm font-semibold text-slate-400">Pesanan</span></div>
+            <div class="text-[11px] text-slate-400 mt-2">Siap diserahkan ke pelanggan</div>
+        </div>
+
+        <!-- Belum Lunas / Piutang -->
+        <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 shadow-lg">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-400">Belum Lunas</span>
+                <div class="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center">
+                    <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                </div>
+            </div>
+            <div class="text-2xl font-black text-rose-400 tracking-tight">{{ $countBelumLunas }} <span class="text-sm font-semibold text-slate-400">Invoice</span></div>
+            <div class="text-[11px] text-slate-400 mt-2">Perlu pelunasan saat pengambilan</div>
+        </div>
+    </div>
+
+    <!-- Quick Action Banner -->
+    <div class="p-5 rounded-2xl bg-gradient-to-r from-blue-900/60 via-indigo-900/40 to-slate-900/60 border border-blue-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+        <div>
+            <h2 class="text-base font-bold text-white tracking-tight">Penerimaan Pakaian Baru</h2>
+            <p class="text-xs text-slate-300 mt-0.5">Buka form Point of Sales untuk menimbang pakaian dan mencetak struk transaksi</p>
+        </div>
+        <a href="{{ route('kasir.transaksi.pos') }}" class="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs tracking-wide shadow-lg shadow-blue-600/30 transition transform active:scale-95">
+            <i data-lucide="plus-circle" class="w-4 h-4 mr-2"></i>
+            Buat Transaksi Baru (POS)
+        </a>
+    </div>
+
+    <!-- Section: Verifikasi Pembayaran Online Pelanggan -->
+    <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+                <h2 class="text-base font-bold text-white tracking-tight">Verifikasi Pembayaran Web Pelanggan</h2>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                {{ $awaitingVerification->count() }} Menunggu Tindakan
+            </span>
+        </div>
+
+        @if($awaitingVerification->isEmpty())
+            <div class="text-center py-8 rounded-xl bg-slate-800/30 border border-slate-800 text-slate-500 text-xs">
+                <i data-lucide="check-check" class="w-8 h-8 mx-auto mb-2 text-slate-600"></i>
+                Tidak ada pembayaran online yang tertunda. Semua pembayaran terverifikasi bersih!
+            </div>
+        @else
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @foreach($awaitingVerification as $vTx)
+                    <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700/80 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-mono font-bold text-blue-400 text-xs">{{ $vTx->invoice_number }}</span>
+                                <span class="text-[10px] text-slate-400">{{ $vTx->updated_at->diffForHumans() }}</span>
+                            </div>
+                            <div class="text-sm font-bold text-white mb-1">{{ $vTx->customer->name ?? '-' }} ({{ $vTx->customer->phone ?? '-' }})</div>
+                            <div class="text-xs text-slate-300 mb-3">
+                                Total Tagihan: <strong class="text-emerald-400 text-sm">Rp {{ number_format($vTx->grand_total, 0, ',', '.') }}</strong>
+                            </div>
+
+                            @if($vTx->bukti_bayar)
+                                <div class="mb-3 p-2 rounded-lg bg-slate-900 border border-slate-700 text-center">
+                                    <div class="text-[10px] text-slate-400 mb-1">Bukti Transfer Pelanggan:</div>
+                                    <a href="{{ asset('storage/' . $vTx->bukti_bayar) }}" target="_blank" class="inline-block relative group">
+                                        <img src="{{ asset('storage/' . $vTx->bukti_bayar) }}" alt="Bukti Transfer" class="max-h-36 rounded border border-slate-700 object-contain mx-auto group-hover:opacity-90 transition">
+                                        <div class="text-[10px] text-blue-400 mt-1 inline-flex items-center">
+                                            <i data-lucide="external-link" class="w-3 h-3 mr-1"></i> Perbesar Gambar
+                                        </div>
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+
+                        <!-- Verification Actions -->
+                        <div class="flex items-center space-x-2 pt-2 border-t border-slate-700">
+                            <form action="{{ route('kasir.transaksi.verifikasi', $vTx->id) }}" method="POST" class="flex-1" onsubmit="return confirm('Verifikasi pembayaran dan tandai Lunas?')">
+                                @csrf
+                                <input type="hidden" name="action" value="setuju">
+                                <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center">
+                                    <i data-lucide="check" class="w-3.5 h-3.5 mr-1.5"></i> Setujui (Lunas)
+                                </button>
+                            </form>
+
+                            <form action="{{ route('kasir.transaksi.verifikasi', $vTx->id) }}" method="POST" class="flex-1" onsubmit="return confirm('Tolak bukti pembayaran ini?')">
+                                @csrf
+                                <input type="hidden" name="action" value="tolak">
+                                <button type="submit" class="w-full py-2 rounded-xl bg-rose-600/80 hover:bg-rose-600 text-white font-bold text-xs transition flex items-center justify-center">
+                                    <i data-lucide="x" class="w-3.5 h-3.5 mr-1.5"></i> Tolak
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-white tracking-tight">Transaksi Terakhir Masuk</h2>
+            <a href="{{ route('kasir.transaksi.index') }}" class="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center">
+                Buka Semua Transaksi <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1"></i>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[10px]">
+                        <th class="py-3 px-3">No. Invoice</th>
+                        <th class="py-3 px-3">Pelanggan</th>
+                        <th class="py-3 px-3">Total Tagihan</th>
+                        <th class="py-3 px-3">Status Bayar</th>
+                        <th class="py-3 px-3">Status Laundry</th>
+                        <th class="py-3 px-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60">
+                    @forelse($recentTransactions as $tx)
+                        <tr class="hover:bg-slate-800/40 transition">
+                            <td class="py-3 px-3 font-mono font-bold text-blue-400">{{ $tx->invoice_number }}</td>
+                            <td class="py-3 px-3 font-medium text-white">{{ $tx->customer->name ?? '-' }}</td>
+                            <td class="py-3 px-3 font-bold text-white">Rp {{ number_format($tx->grand_total, 0, ',', '.') }}</td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                                    @if($tx->payment_status === 'lunas') bg-emerald-500/20 text-emerald-300 border border-emerald-500/30
+                                    @elseif($tx->payment_status === 'menunggu_verifikasi') bg-amber-500/20 text-amber-300 border border-amber-500/30
+                                    @else bg-rose-500/20 text-rose-300 border border-rose-500/30
+                                    @endif">
+                                    {{ $tx->payment_status_label }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                                    {{ $tx->status_label }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 text-right">
+                                <div class="inline-flex items-center space-x-1.5">
+                                    <a href="{{ route('kasir.transaksi.show', $tx->id) }}" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-400 border border-slate-700 transition" title="Lihat Detail">
+                                        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                    <a href="{{ route('kasir.transaksi.nota', $tx->id) }}" target="_blank" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition" title="Cetak Nota">
+                                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-500">Belum ada transaksi</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@endsection
