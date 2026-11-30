@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\PembayaranDiperbarui;
 use App\Models\Payment;
 use App\Models\Transaction;
+use App\Support\RealtimeBroadcaster;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -84,6 +86,8 @@ class PembayaranController extends Controller
             ]);
 
             DB::commit();
+
+            RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($transaction));
 
             return redirect()->route('pelanggan.dashboard')
                 ->with('success', 'Bukti pembayaran untuk ' . $transaction->invoice_number . ' berhasil diunggah! Kasir kami akan segera memverifikasi transaksi Anda.');

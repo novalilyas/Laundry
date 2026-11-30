@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\PembayaranDiperbarui;
+use App\Events\TahapanDiperbarui;
+use App\Events\TransaksiDibuat;
 use App\Models\Addon;
 use App\Models\Customer;
 use App\Models\LaundryStatusHistory;
@@ -12,6 +15,8 @@ use App\Models\ServiceMultiplier;
 use App\Models\Transaction;
 use App\Models\TransactionAddon;
 use App\Models\TransactionItem;
+use App\Models\User;
+use App\Support\RealtimeBroadcaster;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -82,6 +87,7 @@ class TransaksiController extends Controller
             'customer_id' => ['nullable', 'required_if:customer_mode,existing', 'exists:customers,id'],
             'new_customer_name' => ['nullable', 'required_if:customer_mode,new', 'string', 'max:150'],
             'new_customer_phone' => ['nullable', 'required_if:customer_mode,new', 'string', 'max:30'],
+            'new_customer_email' => ['nullable', 'email', 'max:255'],
             'new_customer_address' => ['nullable', 'string', 'max:500'],
             'order_type' => ['required', 'in:kiloan,satuan,campuran'],
             'service_multiplier_id' => ['required', 'exists:service_multipliers,id'],
@@ -101,11 +107,24 @@ class TransaksiController extends Controller
 
             // 1. Resolve Customer
             if ($validated['customer_mode'] === 'new') {
-                $customer = Customer::create([
-                    'name' => $validated['new_customer_name'],
-                    'phone' => $validated['new_customer_phone'],
-                    'address' => $validated['new_customer_address'] ?? null,
-                ]);
+                $matchedUser = null;
+                if (! empty($validated['new_customer_email'])) {
+                    $matchedUser = User::where('email', $validated['new_customer_email'])
+                        ->where('role', User::ROLE_PELANGGAN)
+                        ->whereNotNull('email_verified_at')
+                        ->first();
+                }
+
+                if ($matchedUser && $matchedUser->customer) {
+                    $customer = $matchedUser->customer;
+                } else {
+                    $customer = Customer::create([
+                        'user_id' => $matchedUser?->id,
+                        'name' => $validated['new_customer_name'],
+                        'phone' => $validated['new_customer_phone'],
+                        'address' => $validated['new_customer_address'] ?? null,
+                    ]);
+                }
             } else {
                 $customer = Customer::findOrFail($validated['customer_id']);
             }
@@ -253,6 +272,8 @@ class TransaksiController extends Controller
 
             DB::commit();
 
+            RealtimeBroadcaster::dispatch(new TransaksiDibuat($transaction));
+
             return redirect()->route('kasir.transaksi.nota', $transaction->id)
                 ->with('success', 'Transaksi ' . $transaction->invoice_number . ' berhasil disimpan!');
         } catch (\Throwable $e) {
@@ -334,6 +355,8 @@ class TransaksiController extends Controller
 
                 DB::commit();
 
+                RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($transaction));
+
                 return back()->with('success', 'Pembayaran invoice ' . $transaction->invoice_number . ' BERHASIL diverifikasi dan ditandai Lunas!');
             } else {
                 // Tolak
@@ -349,6 +372,8 @@ class TransaksiController extends Controller
                 }
 
                 DB::commit();
+
+                RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($transaction));
 
                 return back()->with('warning', 'Pembayaran invoice ' . $transaction->invoice_number . ' telah DITOLAK.');
             }
@@ -398,6 +423,8 @@ class TransaksiController extends Controller
 
             DB::commit();
 
+            RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($transaction));
+
             return back()->with('success', 'Pelunasan sebesar Rp ' . number_format($payAmount, 0, ',', '.') . ' berhasil dicatat.');
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -416,6 +443,8 @@ class TransaksiController extends Controller
         }
 
         try {
+            DB::beginTransaction();
+
             $prev = $transaction->laundry_status;
             $transaction->update([
                 'laundry_status' => Transaction::STATUS_SELESAI,
@@ -430,8 +459,13 @@ class TransaksiController extends Controller
                 'notes' => 'Pakaian telah diambil oleh pelanggan melalui kasir ' . Auth::user()->name,
             ]);
 
+            DB::commit();
+
+            RealtimeBroadcaster::dispatch(new TahapanDiperbarui($transaction));
+
             return back()->with('success', 'Cucian telah diserahkan dan status berhasil diubah menjadi Selesai.');
         } catch (\Throwable $e) {
+            DB::rollBack();
             Log::error('Tandai Diambil Error: ' . $e->getMessage());
             return back()->with('error', 'Gagal memperbarui status: ' . $e->getMessage());
         }

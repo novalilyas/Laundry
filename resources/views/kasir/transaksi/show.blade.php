@@ -13,14 +13,14 @@
             <div>
                 <div class="flex items-center space-x-2">
                     <h2 class="text-lg font-black text-white font-mono">{{ $transaction->invoice_number }}</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase
+                    <span id="show-payment-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase
                         @if($transaction->payment_status === 'lunas') bg-emerald-500/20 text-emerald-300 border border-emerald-500/30
                         @elseif($transaction->payment_status === 'menunggu_verifikasi') bg-amber-500/20 text-amber-300 border border-amber-500/30
                         @else bg-rose-500/20 text-rose-300 border border-rose-500/30
                         @endif">
                         {{ $transaction->payment_status_label }}
                     </span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                    <span id="show-laundry-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
                         {{ $transaction->status_label }}
                     </span>
                 </div>
@@ -351,4 +351,45 @@
         </form>
     </div>
 </div>
+
+<script>
+    (function () {
+        const targetId = {{ $transaction->id }};
+        const payBadge = document.getElementById('show-payment-badge');
+        const laundryBadge = document.getElementById('show-laundry-badge');
+
+        function handleUpdate(e) {
+            const tx = e?.transaction;
+            if (!tx || Number(tx.id) !== targetId) return;
+
+            if (payBadge) {
+                payBadge.textContent = tx.payment_status_label;
+                const cls = tx.payment_status === 'lunas'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    : (tx.payment_status === 'menunggu_verifikasi'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/30');
+                payBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ' + cls;
+            }
+
+            if (laundryBadge) {
+                laundryBadge.textContent = tx.status_label;
+            }
+        }
+
+        let subscribed = false;
+        function setupRealtime() {
+            if (subscribed || !window.KleanRealtime) return;
+            subscribed = true;
+            window.KleanRealtime.subscribePrivate('operasional', {
+                TahapanDiperbarui: handleUpdate,
+                PembayaranDiperbarui: handleUpdate,
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', setupRealtime);
+        window.addEventListener('klean:realtime-ready', setupRealtime);
+        setupRealtime();
+    })();
+</script>
 @endsection

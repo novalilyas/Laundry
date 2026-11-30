@@ -42,3 +42,7 @@ if (document.readyState === 'loading') {
  */
 
 import './echo';
+import { initRealtimeConnectionWatcher } from './realtime';
+
+initRealtimeConnectionWatcher();
+window.dispatchEvent(new CustomEvent('klean:realtime-ready'));

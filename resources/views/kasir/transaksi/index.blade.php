@@ -80,7 +80,7 @@
                             <td class="py-3 px-3 text-right font-bold text-white">Rp {{ number_format($tx->grand_total, 0, ',', '.') }}</td>
                             <td class="py-3 px-3 text-right font-semibold text-emerald-400">Rp {{ number_format($tx->paid_amount, 0, ',', '.') }}</td>
                             <td class="py-3 px-3 text-center">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
+                                <span id="tx-payment-badge-{{ $tx->id }}" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase
                                     @if($tx->payment_status === 'lunas') bg-emerald-500/20 text-emerald-300 border border-emerald-500/30
                                     @elseif($tx->payment_status === 'menunggu_verifikasi') bg-amber-500/20 text-amber-300 border border-amber-500/30
                                     @else bg-rose-500/20 text-rose-300 border border-rose-500/30
@@ -89,7 +89,7 @@
                                 </span>
                             </td>
                             <td class="py-3 px-3 text-center">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold
+                                <span id="tx-laundry-badge-{{ $tx->id }}" class="px-2 py-0.5 rounded-full text-[10px] font-semibold
                                     @if($tx->laundry_status === 'siap_ambil') bg-emerald-500/20 text-emerald-300 border border-emerald-500/30
                                     @elseif($tx->laundry_status === 'proses') bg-blue-500/20 text-blue-300 border border-blue-500/30
                                     @elseif($tx->laundry_status === 'selesai') bg-slate-800 text-slate-400 border border-slate-700
@@ -123,4 +123,49 @@
         </div>
     </div>
 </div>
+
+<script>
+    (function () {
+        function updateRowBadges(tx) {
+            if (!tx || !tx.id) return;
+            const payBadge = document.getElementById('tx-payment-badge-' + tx.id);
+            if (payBadge) {
+                payBadge.textContent = tx.payment_status_label;
+                const cls = tx.payment_status === 'lunas'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    : (tx.payment_status === 'menunggu_verifikasi'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        : 'bg-rose-500/20 text-rose-300 border border-rose-500/30');
+                payBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ' + cls;
+            }
+
+            const laundryBadge = document.getElementById('tx-laundry-badge-' + tx.id);
+            if (laundryBadge) {
+                laundryBadge.textContent = tx.status_label;
+                const cls = tx.laundry_status === 'siap_ambil'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    : (tx.laundry_status === 'proses'
+                        ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                        : (tx.laundry_status === 'selesai'
+                            ? 'bg-slate-800 text-slate-400 border border-slate-700'
+                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'));
+                laundryBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold ' + cls;
+            }
+        }
+
+        let subscribed = false;
+        function setupRealtime() {
+            if (subscribed || !window.KleanRealtime) return;
+            subscribed = true;
+            window.KleanRealtime.subscribePrivate('operasional', {
+                TahapanDiperbarui: (e) => e?.transaction && updateRowBadges(e.transaction),
+                PembayaranDiperbarui: (e) => e?.transaction && updateRowBadges(e.transaction),
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', setupRealtime);
+        window.addEventListener('klean:realtime-ready', setupRealtime);
+        setupRealtime();
+    })();
+</script>
 @endsection

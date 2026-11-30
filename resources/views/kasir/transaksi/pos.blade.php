@@ -51,7 +51,11 @@
                         <label class="block text-xs font-semibold text-slate-400 mb-1">No. WhatsApp / HP</label>
                         <input type="text" name="new_customer_phone" id="new_customer_phone" placeholder="08xxxxxxxx" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
                     </div>
-                    <div class="sm:col-span-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Email Akun Pelanggan (Opsional)</label>
+                        <input type="email" name="new_customer_email" id="new_customer_email" value="{{ old('new_customer_email') }}" placeholder="pelanggan@email.com (untuk sinkronisasi portal)" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-slate-400 mb-1">Alamat (Opsional)</label>
                         <input type="text" name="new_customer_address" id="new_customer_address" placeholder="Alamat tinggal pelanggan" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
                     </div>

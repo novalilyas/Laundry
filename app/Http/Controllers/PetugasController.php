@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\TahapanDiperbarui;
 use App\Models\LaundryStatusHistory;
 use App\Models\Transaction;
+use App\Support\RealtimeBroadcaster;
+use App\Support\TransactionPayload;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +22,39 @@ class PetugasController extends Controller
      * Display Petugas Production Workspace / Dashboard.
      */
     public function dashboard(): View
+    {
+        return view('petugas.dashboard', $this->buildDashboardData());
+    }
+
+    /**
+     * JSON snapshot endpoint for Petugas 8s fallback polling.
+     */
+    public function ordersApi(): JsonResponse
+    {
+        $data = $this->buildDashboardData();
+        $activeOrders = $data['prosesOrders']
+            ->concat($data['antrianOrders'])
+            ->map(static fn (Transaction $tx) => TransactionPayload::forRealtime($tx))
+            ->values();
+
+        $siapAmbilOrders = $data['siapAmbilOrders']
+            ->map(static fn (Transaction $tx) => TransactionPayload::forRealtime($tx))
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'active_orders' => $activeOrders,
+                'siap_ambil_orders' => $siapAmbilOrders,
+                'stats' => $data['stats'],
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildDashboardData(): array
     {
         // 1. Orders in queue (Antrian)
         $antrianOrders = Transaction::with(['customer', 'items.service', 'multiplier'])
@@ -42,10 +78,10 @@ class PetugasController extends Controller
         $stats = [
             'antrian' => $antrianOrders->count(),
             'proses' => $prosesOrders->count(),
-            'siap_ambil' => $siapAmbilOrders->count(),
+            'siap_ambil' => Transaction::where('laundry_status', Transaction::STATUS_SIAP_AMBIL)->count(),
         ];
 
-        return view('petugas.dashboard', compact('antrianOrders', 'prosesOrders', 'siapAmbilOrders', 'stats'));
+        return compact('antrianOrders', 'prosesOrders', 'siapAmbilOrders', 'stats');
     }
 
     /**
@@ -103,6 +139,8 @@ class PetugasController extends Controller
             ]);
 
             DB::commit();
+
+            RealtimeBroadcaster::dispatch(new TahapanDiperbarui($transaction));
 
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([

@@ -15,10 +15,10 @@
                 <p class="text-xs text-slate-300 mt-1">Pantau perkembangan cucian Anda secara langsung (real-time) dan selesaikan tagihan via web.</p>
             </div>
 
-            <!-- Live Polling Badge -->
-            <div class="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-xs shrink-0 self-start sm:self-center">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span class="text-slate-300 font-medium">Auto-Refresh Live Polling (8s)</span>
+            <!-- Live Connection / Polling Badge -->
+            <div id="live-connection-badge" class="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-xs shrink-0 self-start sm:self-center">
+                <span id="live-connection-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="live-connection-text" class="text-slate-300 font-medium">Auto-Refresh Live Polling (8s)</span>
             </div>
         </div>
     </div>
@@ -37,7 +37,7 @@
 
         <div id="active-orders-container" class="grid grid-cols-1 md:grid-cols-2 gap-5">
             @forelse($activeOrders as $tx)
-                <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-xl flex flex-col justify-between" id="order-card-{{ $tx->id }}">
+                <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-xl flex flex-col justify-between" id="order-card-{{ $tx->id }}" data-order-card data-order-id="{{ $tx->id }}">
                     <div>
                         <!-- Header Card -->
                         <div class="flex items-center justify-between mb-3">
@@ -105,7 +105,7 @@
                     </div>
                 </div>
             @empty
-                <div class="col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-slate-500 text-xs">
+                <div id="active-orders-empty" class="col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-slate-500 text-xs">
                     <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 text-slate-600"></i>
                     Anda sedang tidak memiliki cucian aktif. Kunjungi cabang Klean Glass Laundry untuk mencuci pakaian Anda!
                 </div>
@@ -159,37 +159,200 @@
     </div>
 </div>
 
-<!-- Real-Time Polling Script (Curriculum Requirement) -->
+<!-- Real-Time WebSocket (Echo/Reverb) & 8s Polling Fallback -->
 <script>
-    async function pollActiveOrders() {
-        try {
-            const res = await fetch('/api/pelanggan/cucian-aktif', {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
+    (function () {
+        const container = document.getElementById('active-orders-container');
+        const countBadge = document.getElementById('active-count-badge');
+        const statusDot = document.getElementById('live-connection-dot');
+        const statusText = document.getElementById('live-connection-text');
+
+        const esc = (v) => window.KleanRealtime
+            ? window.KleanRealtime.escapeHtml(v)
+            : String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+
+        const rp = (v) => window.KleanRealtime
+            ? window.KleanRealtime.formatRupiah(v)
+            : 'Rp ' + Math.round(Number(v) || 0).toLocaleString('id-ID');
+
+        function ensureEmptyState() {
+            if (!container) return;
+            const cards = container.querySelectorAll('[data-order-card]');
+            if (countBadge) countBadge.textContent = cards.length + ' Pesanan';
+
+            let emptyEl = document.getElementById('active-orders-empty');
+            if (cards.length === 0) {
+                if (!emptyEl) {
+                    emptyEl = document.createElement('div');
+                    emptyEl.id = 'active-orders-empty';
+                    emptyEl.className = 'col-span-2 bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-slate-500 text-xs';
+                    emptyEl.innerHTML = '<i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 text-slate-600"></i>Anda sedang tidak memiliki cucian aktif. Kunjungi cabang Klean Glass Laundry untuk mencuci pakaian Anda!';
+                    container.appendChild(emptyEl);
+                    window.createLucideIcons?.();
+                }
+            } else if (emptyEl) {
+                emptyEl.remove();
+            }
+        }
+
+        function statusBadgeClass(laundryStatus) {
+            if (laundryStatus === 'siap_ambil') return 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            if (laundryStatus === 'proses') return 'bg-blue-500/20 text-blue-300 border border-blue-500/30';
+            return 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        }
+
+        function taskBoxHtml(label, task) {
+            const needed = Boolean(task?.needed);
+            const done = Boolean(task?.done);
+            const cls = needed
+                ? (done ? 'bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-bold' : 'bg-slate-800 text-slate-400')
+                : 'bg-slate-900 text-slate-600';
+            const text = needed ? (done ? '✓ Selesai' : 'Diproses') : '–';
+            return `<div class="p-1.5 rounded-lg ${cls}"><div>${esc(label)}</div><div>${esc(text)}</div></div>`;
+        }
+
+        function paymentActionHtml(order) {
+            if (order.payment_status === 'lunas') {
+                return '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold inline-flex items-center text-xs"><i data-lucide="check" class="w-3.5 h-3.5 mr-1"></i> Sudah Lunas</span>';
+            }
+            if (order.payment_status === 'menunggu_verifikasi') {
+                return '<span class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold inline-flex items-center text-xs"><i data-lucide="clock" class="w-3.5 h-3.5 mr-1"></i> Verifikasi Kasir</span>';
+            }
+            const payUrl = order.payment_url || ('/pelanggan/pembayaran/' + encodeURIComponent(order.invoice_number));
+            return `<a href="${esc(payUrl)}" class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-blue-600/30 transition inline-flex items-center"><i data-lucide="credit-card" class="w-3.5 h-3.5 mr-1.5"></i> Bayar Online</a>`;
+        }
+
+        function buildOrderCardHtml(order) {
+            const itemsText = Array.isArray(order.items) && order.items.length
+                ? order.items.map((it) => it.item_name).join(', ')
+                : '-';
+
+            return `
+                <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-xl flex flex-col justify-between" id="order-card-${esc(order.id)}" data-order-card data-order-id="${esc(order.id)}">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="font-mono font-bold text-sm text-blue-400">${esc(order.invoice_number)}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadgeClass(order.laundry_status)}">
+                                ${esc(order.status_label)}
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-300 mb-3 space-y-1">
+                            <div>Paket: <strong class="text-white">${esc(itemsText)}</strong></div>
+                            <div class="text-[11px] text-slate-400">Kecepatan: ${esc(order.multiplier_name || '-')} • Berat: ${esc(order.total_weight ?? 0)} Kg</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/70 mb-4 text-xs space-y-2">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tahapan Pengerjaan:</div>
+                            <div class="grid grid-cols-3 gap-2 text-center text-[10px]">
+                                ${taskBoxHtml('Cuci', order.tasks?.cuci)}
+                                ${taskBoxHtml('Kering', order.tasks?.kering)}
+                                ${taskBoxHtml('Setrika', order.tasks?.setrika)}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
+                        <div>
+                            <div class="text-[10px] text-slate-400">Total Tagihan:</div>
+                            <div class="font-bold text-sm text-white">${esc(rp(order.grand_total))}</div>
+                        </div>
+                        <div>${paymentActionHtml(order)}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function upsertOrderCard(order) {
+            if (!container || !order || !order.id) return;
+            const existing = document.getElementById('order-card-' + order.id);
+
+            if (order.laundry_status === 'selesai') {
+                if (existing) existing.remove();
+                ensureEmptyState();
+                return;
+            }
+
+            const html = buildOrderCardHtml(order);
+            if (existing) {
+                existing.outerHTML = html;
+            } else {
+                const emptyEl = document.getElementById('active-orders-empty');
+                if (emptyEl) emptyEl.remove();
+                container.insertAdjacentHTML('afterbegin', html);
+            }
+
+            ensureEmptyState();
+            window.createLucideIcons?.();
+        }
+
+        function updateActiveOrdersUI(orders) {
+            if (!container || !Array.isArray(orders)) return;
+            const activeIds = new Set(orders.map((o) => String(o.id)));
+
+            container.querySelectorAll('[data-order-card]').forEach((card) => {
+                if (!activeIds.has(String(card.getAttribute('data-order-id')))) {
+                    card.remove();
                 }
             });
 
-            if (!res.ok) return;
-
-            const json = await res.json();
-            if (json.status === 'success' && Array.isArray(json.data)) {
-                updateActiveOrdersUI(json.data);
-            }
-        } catch (e) {
-            console.warn('Live polling error:', e);
+            orders.slice().reverse().forEach((order) => upsertOrderCard(order));
+            ensureEmptyState();
         }
-    }
 
-    function updateActiveOrdersUI(orders) {
-        const badge = document.getElementById('active-count-badge');
-        if (badge) badge.textContent = orders.length + ' Pesanan';
+        async function pollActiveOrders() {
+            try {
+                const res = await fetch('/api/pelanggan/cucian-aktif', {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
 
-        // If count changed or dynamic update
-        // Each card can be smoothly updated
-    }
+                if (!res.ok) return;
 
-    // Run polling every 8 seconds
-    setInterval(pollActiveOrders, 8000);
+                const json = await res.json();
+                if (json.status === 'success' && Array.isArray(json.data)) {
+                    updateActiveOrdersUI(json.data);
+                }
+            } catch (e) {
+                console.warn('Live polling error:', e);
+            }
+        }
+
+        let subscribed = false;
+        function setupRealtime() {
+            if (subscribed || !window.KleanRealtime) return;
+            subscribed = true;
+
+            window.KleanRealtime.onConnectionChange((state) => {
+                if (!statusText || !statusDot) return;
+                if (state === 'connected') {
+                    statusText.textContent = 'Real-Time Live (WebSocket)';
+                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                } else {
+                    statusText.textContent = 'Auto-Refresh Live Polling (8s)';
+                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                }
+            });
+
+            const userId = document.querySelector('meta[name="auth-user-id"]')?.getAttribute('content');
+            if (userId) {
+                window.KleanRealtime.subscribePrivate('pelanggan.' + userId, {
+                    TransaksiDibuat: (e) => e?.transaction && upsertOrderCard(e.transaction),
+                    TahapanDiperbarui: (e) => e?.transaction && upsertOrderCard(e.transaction),
+                    PembayaranDiperbarui: (e) => e?.transaction && upsertOrderCard(e.transaction),
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', setupRealtime);
+        window.addEventListener('klean:realtime-ready', setupRealtime);
+        setupRealtime();
+
+        // Fallback polling 8 detik (tetap aktif jika WebSocket terputus)
+        setInterval(() => {
+            if (!window.KleanRealtime?.isConnected()) {
+                pollActiveOrders();
+            }
+        }, 8000);
+    })();
 </script>
 @endsection

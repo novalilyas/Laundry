@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Support\TransactionPayload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -101,36 +102,9 @@ class TrackingApiController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $data = $activeOrders->map(function ($tx) {
-            return [
-                'id' => $tx->id,
-                'invoice_number' => $tx->invoice_number,
-                'laundry_status' => $tx->laundry_status,
-                'status_label' => $tx->status_label,
-                'payment_status' => $tx->payment_status,
-                'payment_status_label' => $tx->payment_status_label,
-                'grand_total' => (float) $tx->grand_total,
-                'remaining_amount' => (float) $tx->remaining_amount,
-                'tasks' => [
-                    'cuci' => [
-                        'needed' => (bool) $tx->butuh_cuci,
-                        'done' => $tx->cuci_selesai_at !== null,
-                        'time' => $tx->cuci_selesai_at ? $tx->cuci_selesai_at->format('H:i') : null,
-                    ],
-                    'kering' => [
-                        'needed' => (bool) $tx->butuh_kering,
-                        'done' => $tx->kering_selesai_at !== null,
-                        'time' => $tx->kering_selesai_at ? $tx->kering_selesai_at->format('H:i') : null,
-                    ],
-                    'setrika' => [
-                        'needed' => (bool) $tx->butuh_setrika,
-                        'done' => $tx->setrika_selesai_at !== null,
-                        'time' => $tx->setrika_selesai_at ? $tx->setrika_selesai_at->format('H:i') : null,
-                    ],
-                ],
-                'updated_at' => $tx->updated_at->diffForHumans(),
-            ];
-        });
+        $data = $activeOrders
+            ->map(static fn (Transaction $tx) => TransactionPayload::forRealtime($tx))
+            ->values();
 
         return response()->json([
             'status' => 'success',
