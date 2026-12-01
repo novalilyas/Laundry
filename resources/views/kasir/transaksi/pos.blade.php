@@ -177,20 +177,23 @@
                 <div class="space-y-4 pt-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-300 mb-1">Metode Pembayaran</label>
-                        <select name="payment_method" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:ring-2 focus:ring-blue-500">
+                        <select name="payment_method" id="payment_method" onchange="onPaymentMethodChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:ring-2 focus:ring-blue-500">
                             <option value="tunai">Tunai / Cash</option>
-                            <option value="qris">QRIS (GoPay/OVO/ShopeePay)</option>
-                            <option value="transfer">Transfer Bank (BCA / Mandiri)</option>
-                            <option value="ewallet">E-Wallet Lainnya</option>
+                            <option value="qris">QRIS (Otomatis Midtrans)</option>
+                            <option value="transfer">Transfer Bank VA (BCA / BNI / BRI / Permata / CIMB)</option>
+                            <option value="ewallet">E-Wallet Lainnya (QRIS)</option>
                         </select>
                     </div>
 
-                    <div>
+                    <div id="cash-paid-wrapper">
                         <div class="flex items-center justify-between mb-1">
-                            <label class="text-xs font-semibold text-slate-300">Jumlah Dibayar (Rp)</label>
-                            <button type="button" onclick="payExact()" class="text-[11px] text-blue-400 hover:text-blue-300 font-bold">Bayar Pas</button>
+                            <label class="text-xs font-semibold text-slate-300">Jumlah Dibayar Tunai (Rp)</label>
+                            <button type="button" id="pay-exact-btn" onclick="payExact()" class="text-[11px] text-blue-400 hover:text-blue-300 font-bold">Bayar Pas</button>
                         </div>
                         <input type="number" name="paid_amount" id="paid_amount" value="0" min="0" oninput="calculateGrandTotal()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-base font-bold text-right focus:ring-2 focus:ring-blue-500">
+                        <p id="non-cash-hint" class="hidden text-[11px] text-blue-300 mt-1.5">
+                            QRIS Midtrans dengan nominal otomatis akan ditampilkan setelah tombol simpan ditekan.
+                        </p>
                     </div>
 
                     <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs">
@@ -350,7 +353,9 @@
         });
 
         const grandTotal = subtotal + speedCharge + addonTotal;
-        const paidAmount = parseFloat(document.getElementById('paid_amount').value) || 0;
+        const method = document.getElementById('payment_method')?.value || 'tunai';
+        const paidInput = document.getElementById('paid_amount');
+        const paidAmount = method === 'tunai' ? (parseFloat(paidInput.value) || 0) : 0;
         const remaining = Math.max(0, grandTotal - paidAmount);
 
         document.getElementById('display-subtotal').textContent = 'Rp ' + subtotal.toLocaleString('id-ID');
@@ -360,13 +365,37 @@
         document.getElementById('display-remaining').textContent = 'Rp ' + remaining.toLocaleString('id-ID');
 
         const statusBadge = document.getElementById('display-status-badge');
-        if (paidAmount >= grandTotal && grandTotal > 0) {
+        if (method === 'tunai' && paidAmount >= grandTotal && grandTotal > 0) {
             statusBadge.textContent = 'Lunas';
             statusBadge.className = 'font-bold uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        } else if (method !== 'tunai') {
+            statusBadge.textContent = 'Menunggu Midtrans';
+            statusBadge.className = 'font-bold uppercase text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30';
         } else {
             statusBadge.textContent = 'Belum Lunas';
             statusBadge.className = 'font-bold uppercase text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
         }
+    }
+
+    function onPaymentMethodChange() {
+        const method = document.getElementById('payment_method')?.value || 'tunai';
+        const paidInput = document.getElementById('paid_amount');
+        const exactBtn = document.getElementById('pay-exact-btn');
+        const hint = document.getElementById('non-cash-hint');
+
+        if (method !== 'tunai') {
+            paidInput.value = 0;
+            paidInput.setAttribute('readonly', 'readonly');
+            paidInput.classList.add('opacity-60', 'cursor-not-allowed');
+            exactBtn?.classList.add('hidden');
+            hint?.classList.remove('hidden');
+        } else {
+            paidInput.removeAttribute('readonly');
+            paidInput.classList.remove('opacity-60', 'cursor-not-allowed');
+            exactBtn?.classList.remove('hidden');
+            hint?.classList.add('hidden');
+        }
+        calculateGrandTotal();
     }
 
     function payExact() {

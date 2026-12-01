@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\LayananApiController;
 use App\Http\Controllers\Api\TrackingApiController;
 use App\Http\Controllers\KasirController;
+use App\Http\Controllers\MidtransPaymentController;
 use App\Http\Controllers\PetugasController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,11 @@ use Illuminate\Support\Facades\Route;
 // Public API Endpoints
 Route::get('/tracking/{kode_invoice}', [TrackingApiController::class, 'show'])->name('api.tracking.show');
 Route::get('/layanan', [LayananApiController::class, 'index'])->name('api.layanan.index');
+
+// Midtrans Payment Webhook (no session CSRF, verified via SHA-512 signature + Get Status)
+Route::post('/midtrans/notification', [MidtransPaymentController::class, 'notification'])
+    ->middleware('throttle:120,1')
+    ->name('api.midtrans.notification');
 
 // Customer Real-Time Polling (authenticated session / Sanctum / web session)
 Route::middleware(['web', 'auth', 'role:pelanggan'])->group(function () {

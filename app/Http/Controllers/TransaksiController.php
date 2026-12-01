@@ -16,8 +16,11 @@ use App\Models\Transaction;
 use App\Models\TransactionAddon;
 use App\Models\TransactionItem;
 use App\Models\User;
+use App\Services\OrderService;
+use App\Services\Payment\MidtransPaymentService;
 use App\Support\RealtimeBroadcaster;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -202,7 +205,8 @@ class TransaksiController extends Controller
             }
 
             $grandTotal = $subtotal + $speedCharge + $addonTotal;
-            $paidAmount = min((float) $validated['paid_amount'], $grandTotal);
+            $isCashPayment = $validated['payment_method'] === 'tunai';
+            $paidAmount = $isCashPayment ? min((float) $validated['paid_amount'], $grandTotal) : 0.0;
             $remainingAmount = max(0, $grandTotal - $paidAmount);
             $paymentStatus = $paidAmount >= $grandTotal ? Transaction::PAYMENT_LUNAS : Transaction::PAYMENT_BELUM_LUNAS;
 
@@ -274,8 +278,14 @@ class TransaksiController extends Controller
 
             RealtimeBroadcaster::dispatch(new TransaksiDibuat($transaction));
 
-            return redirect()->route('kasir.transaksi.nota', $transaction->id)
+            $redirect = redirect()->route('kasir.transaksi.nota', $transaction->id)
                 ->with('success', 'Transaksi ' . $transaction->invoice_number . ' berhasil disimpan!');
+
+            if ($remainingAmount > 0) {
+                $redirect->with('open_qris_modal', true);
+            }
+
+            return $redirect;
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('POS Store Error: ' . $e->getMessage(), [
@@ -355,6 +365,7 @@ class TransaksiController extends Controller
 
                 DB::commit();
 
+                app(MidtransPaymentService::class)->supersedeActiveAttempts($transaction, 'superseded_by_kasir_verifikasi');
                 RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($transaction));
 
                 return back()->with('success', 'Pembayaran invoice ' . $transaction->invoice_number . ' BERHASIL diverifikasi dan ditandai Lunas!');
@@ -423,6 +434,10 @@ class TransaksiController extends Controller
 
             DB::commit();
 
+            if ($newStatus === Transaction::PAYMENT_LUNAS) {
+                app(MidtransPaymentService::class)->supersedeActiveAttempts($transaction, 'superseded_by_kasir_pelunasan');
+            }
+
             RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($transaction));
 
             return back()->with('success', 'Pelunasan sebesar Rp ' . number_format($payAmount, 0, ',', '.') . ' berhasil dicatat.');
@@ -430,6 +445,77 @@ class TransaksiController extends Controller
             DB::rollBack();
             Log::error('Pelunasan Error: ' . $e->getMessage());
             return back()->with('error', 'Gagal memproses pelunasan: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Mark remaining balance as paid in cash (one-click Tandai Lunas Tunai from Kasir QR modal / detail).
+     */
+    public function tandaiLunasTunai(
+        Request $request,
+        Transaction $transaction,
+        OrderService $orderService,
+        MidtransPaymentService $midtransPaymentService,
+    ): RedirectResponse|JsonResponse {
+        try {
+            $settledTx = DB::transaction(function () use ($transaction, $orderService) {
+                $lockedTx = Transaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+
+                if ($lockedTx->payment_status === Transaction::PAYMENT_LUNAS || (float) $lockedTx->remaining_amount <= 0) {
+                    throw new \InvalidArgumentException('Transaksi ini sudah berstatus Lunas.');
+                }
+
+                $orderService->processSettlement(
+                    $lockedTx,
+                    (float) $lockedTx->remaining_amount,
+                    'tunai',
+                    Auth::id(),
+                    'Ditandai lunas tunai oleh kasir ' . Auth::user()->name,
+                );
+
+                return $lockedTx->fresh();
+            });
+
+            $midtransPaymentService->supersedeActiveAttempts($settledTx, 'superseded_by_kasir_lunas_tunai');
+            RealtimeBroadcaster::dispatch(new PembayaranDiperbarui($settledTx));
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Pembayaran tunai berhasil dicatat dan transaksi ditandai Lunas.',
+                    'data' => [
+                        'id' => $settledTx->id,
+                        'invoice_number' => $settledTx->invoice_number,
+                        'grand_total' => (float) $settledTx->grand_total,
+                        'paid_amount' => (float) $settledTx->paid_amount,
+                        'remaining_amount' => (float) $settledTx->remaining_amount,
+                        'payment_method' => $settledTx->payment_method,
+                        'payment_status' => $settledTx->payment_status,
+                        'payment_status_label' => $settledTx->payment_status_label,
+                    ],
+                ]);
+            }
+
+            return back()->with('success', 'Pembayaran tunai untuk invoice ' . $settledTx->invoice_number . ' berhasil dicatat Lunas.');
+        } catch (\InvalidArgumentException $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('Tandai Lunas Tunai Error: ' . $e->getMessage());
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Gagal mencatat pembayaran tunai.',
+                ], 500);
+            }
+
+            return back()->with('error', 'Gagal mencatat pembayaran tunai.');
         }
     }
 

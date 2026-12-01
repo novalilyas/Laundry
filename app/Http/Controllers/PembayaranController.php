@@ -35,11 +35,20 @@ class PembayaranController extends Controller
                 ->with('info', 'Tagihan untuk invoice ' . $invoiceNumber . ' sudah lunas.');
         }
 
-        return view('pelanggan.pembayaran', compact('transaction'));
+        $isSandbox = ! config('payment.midtrans.is_production');
+        $supportedBanks = [
+            'bca' => 'BCA Virtual Account',
+            'bni' => 'BNI Virtual Account',
+            'bri' => 'BRI Virtual Account',
+            'permata' => 'Permata Virtual Account',
+            'cimb' => 'CIMB Niaga Virtual Account',
+        ];
+
+        return view('pelanggan.pembayaran', compact('transaction', 'isSandbox', 'supportedBanks'));
     }
 
     /**
-     * Handle payment proof upload.
+     * Handle payment proof upload (preserved manual fallback flow).
      */
     public function prosesPembayaran(Request $request, string $invoiceNumber): RedirectResponse
     {
@@ -50,10 +59,22 @@ class PembayaranController extends Controller
             ->where('customer_id', $customer ? $customer->id : 0)
             ->firstOrFail();
 
+        if ($transaction->payment_status === Transaction::PAYMENT_LUNAS) {
+            return redirect()->route('pelanggan.dashboard')
+                ->with('info', 'Tagihan untuk invoice ' . $invoiceNumber . ' sudah lunas.');
+        }
+
         $validated = $request->validate([
             'payment_method' => ['required', 'in:transfer,qris,ewallet'],
             'bukti_bayar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'payment_method.required' => 'Silakan pilih metode pembayaran yang digunakan.',
+            'payment_method.in' => 'Metode pembayaran yang dipilih tidak valid.',
+            'bukti_bayar.required' => 'Silakan pilih file bukti pembayaran terlebih dahulu.',
+            'bukti_bayar.image' => 'File bukti pembayaran harus berupa gambar.',
+            'bukti_bayar.mimes' => 'Format gambar bukti pembayaran harus JPG, JPEG, PNG, atau WEBP.',
+            'bukti_bayar.max' => 'Ukuran file bukti pembayaran maksimal 2 MB.',
         ]);
 
         try {

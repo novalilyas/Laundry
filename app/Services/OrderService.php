@@ -169,7 +169,7 @@ class OrderService
     /**
      * Process Settlement / Pelunasan
      */
-    public function processSettlement(Transaction $transaction, float $amount, string $paymentMethod, int $userId, ?string $notes = null): Payment
+    public function processSettlement(Transaction $transaction, float $amount, string $paymentMethod, ?int $userId = null, ?string $notes = null): Payment
     {
         return DB::transaction(function () use ($transaction, $amount, $paymentMethod, $userId, $notes) {
             if ($transaction->payment_status === Transaction::PAYMENT_LUNAS) {
@@ -191,6 +191,7 @@ class OrderService
                 'paid_amount' => $newPaidTotal,
                 'remaining_amount' => $newRemaining,
                 'payment_status' => $isNowLunas ? Transaction::PAYMENT_LUNAS : Transaction::PAYMENT_BELUM_LUNAS,
+                'payment_method' => $paymentMethod,
             ]);
 
             $payment = Payment::create([
@@ -200,6 +201,7 @@ class OrderService
                 'amount' => $payAmount,
                 'payment_type' => $isNowLunas ? 'pelunasan' : 'dp',
                 'payment_method' => $paymentMethod,
+                'status' => Payment::STATUS_VERIFIED,
                 'notes' => $notes ?? 'Pelunasan sisa tagihan laundry',
                 'paid_at' => Carbon::now(),
             ]);

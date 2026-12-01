@@ -1,14 +1,14 @@
 # TUGAS 3-4: Pembayaran QRIS/VA dengan Midtrans (Sandbox)
 
-## STATUS TERKINI (dari Codex, commit "wip: tugas 3-4 midtrans - fondasi gateway")
+## STATUS TERKINI (Implementasi Selesai — Siap Migrate, Test, & Commit)
 
-SUDAH ADA: PaymentGateway, MidtransGateway, MidtransPaymentService, MidtransPaymentAttempt,
-config/payment.php, migration create_midtrans_payment_attempts_table (BELUM dijalankan).
-BELUM ADA: binding service provider, route webhook/status, perubahan controller dan view
-Kasir/Pelanggan, test, .env.example, pembaruan docs.
-Review dulu kode yang sudah ada terhadap spesifikasi di bawah (terutama verifikasi signature,
-nominal dari database, idempotensi, dan lockForUpdate), perbaiki bila ada yang tidak sesuai,
-lalu lanjutkan sisanya. Jangan menulis ulang bagian yang sudah benar.
+SELESAI: PaymentGateway, MidtransGateway, MidtransPaymentService (termasuk payment expiration,
+pembatalan saat pindah metode, konfirmasi ulang Get Status pada webhook, dan supersede saat bayar
+tunai), MidtransPaymentAttempt, OrderService::processSettlement, config/payment.php, binding
+AppServiceProvider, MidtransPaymentController, route webhook/status/initiate, alur modal QRIS &
+Tandai Lunas Tunai Kasir, halaman pembayaran otomatis Pelanggan + validasi bahasa Indonesia,
+MidtransPaymentTest (Http::fake), .env.example, serta pembaruan docs/TUGAS.md dan docs/PROGRESS.md.
+TINGGAL DIJALANKAN MANUAL: `php artisan migrate`, `php artisan test`, `vendor/bin/pint --test`, dan `git commit`.
 
 ## KONTEKS
 

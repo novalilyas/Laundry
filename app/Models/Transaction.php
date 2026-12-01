@@ -112,6 +112,11 @@ class Transaction extends Model
         return $this->hasMany(Payment::class, 'transaction_id')->orderBy('paid_at', 'asc');
     }
 
+    public function midtransAttempts(): HasMany
+    {
+        return $this->hasMany(MidtransPaymentAttempt::class, 'transaction_id')->orderBy('id', 'desc');
+    }
+
     public function statusHistories(): HasMany
     {
         return $this->hasMany(LaundryStatusHistory::class, 'transaction_id')->orderBy('created_at', 'desc');

@@ -296,9 +296,12 @@
 
                 <!-- Settle Button/Form if remaining > 0 -->
                 @if($transaction->remaining_amount > 0)
-                    <div class="pt-4">
-                        <button onclick="document.getElementById('settle-modal').classList.remove('hidden')" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs tracking-wide shadow-lg shadow-emerald-600/30 transition">
-                            Bayar Pelunasan Kasir
+                    <div class="pt-4 space-y-2.5">
+                        <button type="button" onclick="window.openKasirQrisModal()" class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs tracking-wide shadow-lg shadow-blue-600/30 transition flex items-center justify-center">
+                            <i data-lucide="qr-code" class="w-4 h-4 mr-1.5"></i> Tampilkan QRIS / Tandai Lunas
+                        </button>
+                        <button type="button" onclick="document.getElementById('settle-modal').classList.remove('hidden'); document.getElementById('settle-modal').classList.add('flex');" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold text-xs tracking-wide transition">
+                            Pelunasan Bertahap / Tunai Kasir
                         </button>
                     </div>
                 @endif
@@ -351,6 +354,11 @@
         </form>
     </div>
 </div>
+
+@include('kasir.transaksi._qris_modal', [
+    'transaction' => $transaction,
+    'autoOpen' => false,
+])
 
 <script>
     (function () {

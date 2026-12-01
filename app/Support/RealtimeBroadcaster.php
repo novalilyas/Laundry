@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
 class RealtimeBroadcaster
 {
     /**
@@ -10,9 +14,19 @@ class RealtimeBroadcaster
     public static function dispatch(object $event): void
     {
         try {
-            event($event);
-        } catch (\Throwable $e) {
-            report($e);
+            Event::dispatch($event);
+        } catch (Throwable $e) {
+            try {
+                $logger = Log::driver();
+                $psrLogger = method_exists($logger, 'getLogger') ? $logger->getLogger() : $logger;
+
+                $psrLogger->warning('Realtime broadcast failed: '.$e->getMessage(), [
+                    'event' => $event::class,
+                    'exception' => $e::class,
+                ]);
+            } catch (Throwable) {
+                // Swallow secondary logging failures so transport errors never propagate.
+            }
         }
     }
 }

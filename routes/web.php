@@ -5,6 +5,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\KasirController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LayananController;
+use App\Http\Controllers\MidtransPaymentController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\PelangganDashboardController;
 use App\Http\Controllers\PembayaranController;
@@ -46,6 +47,16 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+
+// --- Midtrans Gateway Endpoints (Authorized for Owner, Kasir, or owning Pelanggan) ---
+Route::prefix('pembayaran/midtrans')->name('midtrans.')->middleware('auth')->group(function () {
+    Route::post('/transaksi/{transaction}/initiate', [MidtransPaymentController::class, 'initiate'])
+        ->middleware('throttle:30,1')
+        ->name('initiate');
+    Route::get('/attempt/{attempt}/status', [MidtransPaymentController::class, 'status'])
+        ->middleware('throttle:60,1')
+        ->name('status');
+});
 
 // --- 1. Role: OWNER (Fokus Keuangan, Layanan, Karyawan) ---
 Route::prefix('owner')->name('owner.')->middleware(['auth', 'role:owner'])->group(function () {
@@ -89,6 +100,7 @@ Route::prefix('kasir')->name('kasir.')->middleware(['auth', 'role:kasir'])->grou
     // Pembayaran & Pengambilan
     Route::post('/transaksi/{transaction}/verifikasi-pembayaran', [TransaksiController::class, 'verifikasiPembayaran'])->name('transaksi.verifikasi');
     Route::post('/transaksi/{transaction}/pelunasan', [TransaksiController::class, 'pelunasan'])->name('transaksi.pelunasan');
+    Route::post('/transaksi/{transaction}/tandai-lunas-tunai', [TransaksiController::class, 'tandaiLunasTunai'])->name('transaksi.lunas_tunai');
     Route::post('/transaksi/{transaction}/diambil', [TransaksiController::class, 'tandaiDiambil'])->name('transaksi.diambil');
 
     // CRUD Pelanggan Kasir

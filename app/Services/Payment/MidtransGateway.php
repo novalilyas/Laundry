@@ -2,12 +2,13 @@
 
 namespace App\Services\Payment;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class MidtransGateway implements PaymentGateway
 {
-    private function client()
+    private function client(): PendingRequest
     {
         $serverKey = (string) config('payment.midtrans.server_key');
         $baseUrl = (string) config('payment.midtrans.base_url');
@@ -16,20 +17,39 @@ class MidtransGateway implements PaymentGateway
             throw new RuntimeException('Midtrans belum dikonfigurasi.');
         }
 
-        return Http::withBasicAuth($serverKey, '')
+        $notificationUrl = (string) config('payment.midtrans.notification_url', '');
+
+        $request = Http::withBasicAuth($serverKey, '')
             ->baseUrl($baseUrl)
             ->acceptJson()
             ->asJson()
             ->timeout((int) config('payment.midtrans.timeout', 10));
+
+        if ($notificationUrl !== '') {
+            $request = $request->withHeaders([
+                'X-Override-Notification' => $notificationUrl,
+            ]);
+        }
+
+        return $request;
     }
 
     public function createQris(string $orderId, int $amount, array $customer): array
     {
+        $expiryMinutes = max(1, (int) config('payment.midtrans.qris_expiry_minutes', 15));
+
         return $this->sendCharge([
             'payment_type' => 'qris',
-            'transaction_details' => ['order_id' => $orderId, 'gross_amount' => $amount],
+            'transaction_details' => [
+                'order_id' => $orderId,
+                'gross_amount' => $amount,
+            ],
             'customer_details' => $customer,
             'qris' => ['acquirer' => 'gopay'],
+            'custom_expiry' => [
+                'expiry_duration' => $expiryMinutes,
+                'unit' => 'minute',
+            ],
         ]);
     }
 
@@ -39,11 +59,20 @@ class MidtransGateway implements PaymentGateway
             throw new RuntimeException('Bank Virtual Account tidak didukung.');
         }
 
+        $expiryMinutes = max(1, (int) config('payment.midtrans.va_expiry_minutes', 1440));
+
         return $this->sendCharge([
             'payment_type' => 'bank_transfer',
-            'transaction_details' => ['order_id' => $orderId, 'gross_amount' => $amount],
+            'transaction_details' => [
+                'order_id' => $orderId,
+                'gross_amount' => $amount,
+            ],
             'customer_details' => $customer,
             'bank_transfer' => ['bank' => $bank],
+            'custom_expiry' => [
+                'expiry_duration' => $expiryMinutes,
+                'unit' => 'minute',
+            ],
         ]);
     }
 
@@ -55,8 +84,17 @@ class MidtransGateway implements PaymentGateway
         return $response->json() ?? [];
     }
 
-    /** @param array<string, mixed> $payload
-     *  @return array<string, mixed>
+    public function cancel(string $orderId): array
+    {
+        $response = $this->client()->post('/v2/'.rawurlencode($orderId).'/cancel');
+        $response->throw();
+
+        return $response->json() ?? [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
      */
     private function sendCharge(array $payload): array
     {

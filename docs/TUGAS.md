@@ -46,26 +46,27 @@ a. Pisahkan halaman login:
 - Update DOM secara parsial (tambah/ubah kartu pesanan) tanpa reload halaman dan tanpa merusak state tampilan lain.
 - Dokumentasikan perintah yang perlu dijalankan (php artisan reverb:start, queue:work, npm run dev).
 
-=== TUGAS 3: QRIS OTOMATIS SAAT KASIR SIMPAN TRANSAKSI + STRUK ===
+=== TUGAS 3: QRIS OTOMATIS (MIDTRANS SANDBOX) SAAT KASIR SIMPAN TRANSAKSI + STRUK ===
 
-- Saat Kasir menekan simpan transaksi / simpan struk, tampilkan modal berisi QR QRIS dengan nominal sesuai total tagihan transaksi tersebut, nomor invoice, dan teks petunjuk "Scan dari m-banking, e-wallet, atau aplikasi apa pun yang mendukung QRIS". Pelanggan cukup scan tanpa mengetik nominal.
-- Buat service terpisah (mis. App\Services\Payment\QrisService) di balik interface PaymentGateway, sehingga nanti bisa diganti ke Midtrans/Xendit tanpa mengubah controller.
-- Implementasi default (tanpa gateway): ambil payload QRIS statis toko dari .env (QRIS_STATIC_PAYLOAD), ubah menjadi QRIS dinamis sesuai standar EMV/QRIS: ubah Point of Initiation Method (tag 01) dari 11 menjadi 12, sisipkan tag 54 (nominal) sebelum tag 58, hitung ulang CRC16-CCITT (tag 63). Render menjadi gambar QR (gunakan library seperti endroid/qr-code atau simplesoftwareio/simple-qrcode).
-- Nominal diambil dari server berdasarkan total transaksi. Validasi bahwa QR hanya bisa dibuat untuk transaksi yang belum lunas.
-- Konfirmasi pembayaran: sediakan tombol "Tandai Lunas" untuk Kasir (dicatat siapa dan kapan). Siapkan juga endpoint webhook yang aman (validasi signature) yang tidak aktif sampai gateway dikonfigurasi, agar nanti status lunas bisa otomatis. Saat status berubah menjadi lunas, broadcast event ke Pelanggan (Tugas 2).
-- Jangan mengubah format struk/cetak yang sudah ada selain menambahkan alur modal QRIS ini.
+- Saat Kasir menekan simpan transaksi / simpan struk untuk transaksi dengan sisa tagihan > 0, tampilkan modal berisi QR QRIS dari Midtrans Core API dengan nominal otomatis sesuai sisa tagihan (`remaining_amount`), nomor invoice, label `MODE SANDBOX` (bila non-produksi), dan teks petunjuk "Scan dari m-banking, e-wallet, atau aplikasi apa pun yang mendukung QRIS". Pelanggan cukup scan tanpa mengetik nominal.
+- Buat abstraksi `App\Services\Payment\PaymentGateway` dengan implementasi `MidtransGateway` (Core API via Laravel HTTP client) dan orkestrasi `MidtransPaymentService`, di-bind di `AppServiceProvider`, dikonfigurasi lewat `config/payment.php` (`MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_IS_PRODUCTION`).
+- Nominal selalu diambil dari server (`remaining_amount` di database). Pembayaran non-tunai pada POS tidak boleh ditandai lunas sebelum dikonfirmasi Midtrans, sedangkan perilaku pembayaran tunai penuh dan DP tunai dipertahankan. Simpan percobaan pembayaran di tabel aditif `midtrans_payment_attempts` dengan kunci baris (`lockForUpdate`), gunakan ulang attempt yang masih berlaku, dan tangani kedaluwarsa (`custom_expiry` + regenerasi).
+- Konfirmasi pembayaran:
+    - Otomatis melalui webhook `POST /api/midtrans/notification` (verifikasi `signature_key` SHA-512 dengan `hash_equals`, kecocokan `gross_amount`, konfirmasi ulang `Get Status` Midtrans, idempoten dengan `DB::transaction` + `lockForUpdate` + `OrderService::processSettlement`, serta broadcast `PembayaranDiperbarui` via `RealtimeBroadcaster`).
+    - Fallback pengecekan status ke Midtrans (`Get Status` ber-throttle 10 detik per attempt via `Cache::lock`) jika webhook belum terjangkau.
+    - Tombol manual Kasir "Bayar Tunai — Tandai Lunas" (dicatat siapa dan kapan) yang menandai attempt Midtrans aktif menjadi `superseded`.
+- Jangan mengubah format cetak struk yang sudah ada selain menambahkan alur modal QRIS pada area `.no-print`.
 
-=== TUGAS 4: PEMBAYARAN ONLINE PELANGGAN OTOMATIS TERISI ===
+=== TUGAS 4: PEMBAYARAN ONLINE PELANGGAN OTOMATIS TERISI (MIDTRANS SANDBOX) ===
 Halaman /pelanggan/pembayaran/{invoice}:
 
-- Saat pelanggan memilih metode pembayaran, langsung tampilkan:
-    - QRIS: QR dinamis dengan nominal total tagihan (pakai QrisService yang sama dari Tugas 3).
-    - Transfer Bank: nomor rekening tujuan + nominal total yang harus dibayar, dengan tombol "Salin" untuk nomor rekening dan nominal.
-    - E-Wallet Lainnya: tampilkan QRIS yang sama beserta nominalnya.
-- Nominal ditampilkan otomatis dan tidak bisa diedit pelanggan. Pelanggan tidak perlu mengatur nominal.
-- Tambahkan tombol "Bayar" / "Saya Sudah Bayar" yang mengirim konfirmasi ke sistem. Tetap pertahankan opsi upload bukti pembayaran yang sudah ada sebagai pelengkap (agar alur lama tidak rusak), tetapi buat tidak wajib jika pembayaran QRIS dikonfirmasi otomatis lewat gateway nantinya. Validasi di server tetap menggunakan nominal dari database.
-- Status pembayaran yang berubah (menunggu verifikasi, lunas) harus tampil real-time di dashboard Pelanggan dan Kasir (Tugas 2).
-- Perbaiki juga pesan validasi bawaan browser "Please select a file." agar berbahasa Indonesia jika file wajib diunggah.
+- Tampilkan label kecil `MODE SANDBOX` saat `MIDTRANS_IS_PRODUCTION=false`.
+- Saat pelanggan membuka halaman atau memilih metode pembayaran, langsung tampilkan instruksi otomatis dari Midtrans Core API dengan nominal `remaining_amount` dari database (tidak bisa diedit pelanggan):
+    - QRIS: gambar QRIS dari Midtrans beserta countdown kedaluwarsa dan tombol salin nominal.
+    - Transfer Bank Virtual Account: pilihan bank yang didukung Sandbox (BCA, BNI, BRI, Permata, CIMB), menampilkan nomor VA + nominal dengan tombol "Salin" untuk keduanya.
+    - E-Wallet Lainnya: menampilkan QRIS universal yang sama beserta nominalnya.
+- Sediakan tombol "Saya Sudah Bayar (Cek Status)" dan polling status + listener Echo agar begitu status berubah menjadi lunas, pelanggan langsung mendapat konfirmasi real-time dan diarahkan ke dashboard.
+- Pertahankan formulir upload bukti pembayaran manual yang sudah ada sebagai alternatif pelengkap agar alur lama tidak rusak, serta ubah pesan validasi bawaan browser "Please select a file." menjadi bahasa Indonesia.
 
 === TUGAS 5: HALAMAN CEK RESI / TRACKING PUBLIK ===
 
@@ -79,5 +80,5 @@ Halaman /pelanggan/pembayaran/{invoice}:
 KRITERIA SELESAI
 
 - Semua 5 tugas berfungsi, halaman dan fitur lain tidak berubah perilakunya.
-- Test lama tetap lulus, test baru untuk: pemisahan login, OTP (valid, kedaluwarsa, percobaan berlebih, resend), otorisasi channel, pembuatan payload QRIS (CRC dan nominal benar), dan validasi nominal server-side.
+- Test lama tetap lulus, test baru untuk: pemisahan login, OTP (valid, kedaluwarsa, percobaan berlebih, resend), otorisasi channel, integrasi Midtrans Core API dengan `Http::fake` (nominal server-side, penolakan transaksi lunas, otorisasi pembuatan/cek status, kedaluwarsa & pergantian metode, verifikasi signature webhook, konfirmasi ulang Get Status, idempotensi, dan pelunasan tunai yang men-supersede attempt).
 - Laporan akhir berisi daftar file yang diubah, migration baru, variabel .env baru, dan langkah menjalankan.

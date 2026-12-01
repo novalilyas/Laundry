@@ -12,4 +12,7 @@ interface PaymentGateway
 
     /** @return array<string, mixed> */
     public function getStatus(string $orderId): array;
+
+    /** @return array<string, mixed> */
+    public function cancel(string $orderId): array;
 }

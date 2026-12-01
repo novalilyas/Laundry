@@ -35,10 +35,18 @@
     </style>
 </head>
 <body>
-    <div class="no-print" style="margin-bottom: 12px; text-align: center;">
-        <button onclick="window.print()" style="padding: 6px 14px; background: #000; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold;">
+    <div class="no-print" style="margin-bottom: 12px; text-align: center; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;">
+        <button onclick="window.print()" style="padding: 6px 12px; background: #000; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold;">
             Cetak Nota (Print)
         </button>
+        @if((float) $transaction->remaining_amount > 0 && $transaction->payment_status !== \App\Models\Transaction::PAYMENT_LUNAS)
+            <button type="button" id="nota-open-qris-btn" onclick="window.openKasirQrisModal()" style="padding: 6px 12px; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold;">
+                QRIS / Tandai Lunas
+            </button>
+        @endif
+        <a href="{{ route('kasir.transaksi.show', $transaction->id) }}" style="padding: 6px 10px; background: #e2e8f0; color: #0f172a; text-decoration: none; border-radius: 4px; font-size: 11px; font-weight: bold;">
+            Detail Transaksi
+        </a>
     </div>
 
     <div class="text-center">
@@ -129,16 +137,16 @@
             <td class="text-right">Rp {{ number_format($transaction->grand_total, 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td>Sudah Dibayar ({{ strtoupper($transaction->payment_method) }}):</td>
-            <td class="text-right">Rp {{ number_format($transaction->paid_amount, 0, ',', '.') }}</td>
+            <td>Sudah Dibayar (<span id="nota-paid-method">{{ strtoupper($transaction->payment_method) }}</span>):</td>
+            <td class="text-right" id="nota-paid-amount">Rp {{ number_format($transaction->paid_amount, 0, ',', '.') }}</td>
         </tr>
         <tr class="font-bold">
             <td>SISA TAGIHAN:</td>
-            <td class="text-right">Rp {{ number_format($transaction->remaining_amount, 0, ',', '.') }}</td>
+            <td class="text-right" id="nota-remaining-amount">Rp {{ number_format($transaction->remaining_amount, 0, ',', '.') }}</td>
         </tr>
         <tr>
             <td>Status Bayar:</td>
-            <td class="text-right font-bold">{{ strtoupper($transaction->payment_status_label) }}</td>
+            <td class="text-right font-bold" id="nota-payment-status">{{ strtoupper($transaction->payment_status_label) }}</td>
         </tr>
     </table>
 
@@ -164,5 +172,10 @@
         Barang tidak diambil >30 hari di luar tanggung jawab kami.<br>
         Simpan struk ini untuk bukti pengambilan.
     </div>
+
+    @include('kasir.transaksi._qris_modal', [
+        'transaction' => $transaction,
+        'autoOpen' => (bool) session('open_qris_modal', false),
+    ])
 </body>
 </html>
