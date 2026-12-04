@@ -64,6 +64,14 @@ class OwnerController extends Controller
             ->limit(7)
             ->get();
 
+        // Pending customer accounts awaiting Owner/Kasir approval
+        $pendingCustomers = User::with('customer')
+            ->where('role', User::ROLE_PELANGGAN)
+            ->where('approval_status', 'pending')
+            ->whereNotNull('email_verified_at')
+            ->orderBy('created_at')
+            ->get();
+
         return view('owner.dashboard', compact(
             'totalRevenue',
             'todayRevenue',
@@ -75,7 +83,8 @@ class OwnerController extends Controller
             'chartDates',
             'chartRevenues',
             'topServices',
-            'recentTransactions'
+            'recentTransactions',
+            'pendingCustomers'
         ));
     }
 
@@ -108,14 +117,16 @@ class OwnerController extends Controller
             User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
-                'phone' => $validated['phone'],
+                'phone' => $validated['phone'] ?? null,
                 'role' => $validated['role'],
                 'password' => Hash::make($validated['password']),
                 'is_active' => true,
+                'approval_status' => 'approved',
+                'email_verified_at' => now(),
             ]);
 
-            return redirect()->route('owner.karyawan.index')
-                ->with('success', 'Akun staf (' . ucfirst($validated['role']) . ') berhasil ditambahkan.');
+            return back()
+                ->with('success', 'Akun staf ('.ucfirst($validated['role']).') berhasil ditambahkan dan langsung aktif.');
         } catch (\Throwable $e) {
             Log::error('Owner Create Staff Error: ' . $e->getMessage());
             return back()->withInput()->with('error', 'Gagal menambahkan staf: ' . $e->getMessage());

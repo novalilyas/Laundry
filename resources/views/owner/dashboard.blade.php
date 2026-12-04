@@ -73,6 +73,121 @@
         </div>
     </div>
 
+    <!-- Persetujuan Pelanggan Baru & Tambah Karyawan -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <!-- Persetujuan Pendaftar Pelanggan -->
+        <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-white tracking-tight">Persetujuan Pendaftar Pelanggan Baru</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Tinjau pelanggan baru yang telah memverifikasi OTP email</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    {{ $pendingCustomers->count() }} Menunggu
+                </span>
+            </div>
+
+            @if($pendingCustomers->isEmpty())
+                <div class="text-center py-8 rounded-xl bg-slate-800/30 border border-slate-800 text-slate-500 text-xs">
+                    Belum ada pendaftar pelanggan baru yang menunggu persetujuan.
+                </div>
+            @else
+                <div class="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/50 overflow-hidden">
+                    @foreach($pendingCustomers as $applicant)
+                        <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div>
+                                <div class="font-bold text-white text-sm">
+                                    {{ $applicant->name }}
+                                    <span class="text-[10px] ml-1 px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 uppercase">Pelanggan</span>
+                                </div>
+                                <div class="text-xs text-slate-400 mt-0.5">{{ $applicant->email }} · {{ $applicant->phone ?? '-' }}</div>
+                                @if($applicant->customer?->address)
+                                    <div class="text-[11px] text-slate-500 mt-0.5">Alamat: {{ $applicant->customer->address }}</div>
+                                @endif
+                                <div class="text-[11px] text-emerald-400 mt-1">Email terverifikasi</div>
+                            </div>
+                            <div class="flex items-center space-x-2 shrink-0">
+                                <form method="POST" action="{{ route('owner.customer-applications.update', $applicant) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="approval_status" value="approved">
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                                        Setujui
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('owner.customer-applications.update', $applicant) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="approval_status" value="rejected">
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold transition">
+                                        Tolak
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+
+        <!-- Form Tambah Karyawan Baru (Kasir & Petugas) -->
+        <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-white tracking-tight">Tambah Karyawan</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Buat akun staf Kasir atau Petugas yang langsung aktif</p>
+                </div>
+                <a href="{{ route('owner.karyawan.index') }}" class="text-xs text-blue-400 hover:text-blue-300 font-semibold">
+                    Kelola Karyawan →
+                </a>
+            </div>
+
+            @if($errors->any())
+                <div class="mb-4 p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-300 text-xs">
+                    {{ $errors->first() }}
+                </div>
+            @endif
+
+            <form action="{{ route('owner.karyawan.store') }}" method="POST" class="space-y-3">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Lengkap</label>
+                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="Nama staf" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Email Login</label>
+                        <input type="email" name="email" value="{{ old('email') }}" required placeholder="staf@kleanglass.com" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Role Karyawan</label>
+                        <select name="role" required class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
+                            <option value="kasir" {{ old('role') === 'kasir' ? 'selected' : '' }}>Kasir</option>
+                            <option value="petugas" {{ old('role') === 'petugas' ? 'selected' : '' }}>Petugas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">No. WhatsApp</label>
+                        <input type="text" name="phone" value="{{ old('phone') }}" placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Kata Sandi Awal</label>
+                        <input type="password" name="password" required minlength="6" placeholder="Min. 6 karakter" class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs">
+                    </div>
+                </div>
+
+                <div class="pt-1">
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/30 transition">
+                        Tambah Karyawan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Chart & Top Services Row -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- 7-Day Revenue Trend Visualizer (Pure Local Offline CSS/SVG Bars) -->

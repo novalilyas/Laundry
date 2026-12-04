@@ -1,5 +1,6 @@
 @extends('layouts.guest')
 
+@section('minimal_header', '1')
 @section('title', 'Verifikasi Email — Klean Glass Laundry')
 
 @section('content')

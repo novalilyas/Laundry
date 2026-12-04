@@ -2,6 +2,15 @@
 
 @section('title', 'Lacak Status Resi Laundry — Klean Glass Laundry')
 
+@section('header_actions')
+    <a href="{{ route('login') }}" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition">
+        Masuk
+    </a>
+    <a href="{{ route('register') }}" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition shadow-lg shadow-blue-600/30">
+        Daftar
+    </a>
+@endsection
+
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-8 sm:py-12 space-y-8 flex-1">
     <!-- Header Hero -->
@@ -27,7 +36,7 @@
         </form>
     </div>
 
-    <!-- Tracking Result -->
+    <!-- Tracking Result (Publik / Tamu) -->
     @if($searched)
         @if($transaction)
             <div class="bg-slate-900/90 backdrop-blur-2xl border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl max-w-2xl mx-auto space-y-6">
@@ -36,7 +45,7 @@
                     <div>
                         <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Hasil Pelacakan:</div>
                         <h2 class="text-xl font-black text-white font-mono mt-0.5">{{ $transaction->invoice_number }}</h2>
-                        <div class="text-xs text-slate-300 mt-1">Pelanggan: <strong class="text-white">{{ $transaction->customer->name ?? '-' }}</strong></div>
+                        <div class="text-xs text-slate-300 mt-1">Pelanggan: <strong class="text-white">{{ $customerDisplayName }}</strong></div>
                     </div>
 
                     <div class="flex flex-col sm:items-end">
@@ -56,7 +65,6 @@
                 <div>
                     <div class="text-xs font-bold text-white mb-3">Status Tahapan Pengerjaan:</div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <!-- Cuci -->
                         <div class="p-3.5 rounded-xl border {{ $transaction->butuh_cuci ? ($transaction->cuci_selesai_at ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/80 border-slate-700 text-slate-300') : 'bg-slate-900/40 border-slate-800 text-slate-600' }}">
                             <div class="text-xs font-bold mb-1">1. Pencucian</div>
                             <div class="text-[11px] text-slate-400">
@@ -64,7 +72,6 @@
                             </div>
                         </div>
 
-                        <!-- Kering -->
                         <div class="p-3.5 rounded-xl border {{ $transaction->butuh_kering ? ($transaction->kering_selesai_at ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/80 border-slate-700 text-slate-300') : 'bg-slate-900/40 border-slate-800 text-slate-600' }}">
                             <div class="text-xs font-bold mb-1">2. Pengeringan</div>
                             <div class="text-[11px] text-slate-400">
@@ -72,7 +79,6 @@
                             </div>
                         </div>
 
-                        <!-- Setrika -->
                         <div class="p-3.5 rounded-xl border {{ $transaction->butuh_setrika ? ($transaction->setrika_selesai_at ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/80 border-slate-700 text-slate-300') : 'bg-slate-900/40 border-slate-800 text-slate-600' }}">
                             <div class="text-xs font-bold mb-1">3. Penyetrikaan</div>
                             <div class="text-[11px] text-slate-400">
@@ -82,22 +88,17 @@
                     </div>
                 </div>
 
-                <!-- Billing Snapshot -->
-                <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 flex items-center justify-between text-xs">
+                <!-- Billing Snapshot (Tersamar untuk Tamu) -->
+                <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div>
-                        <div class="text-slate-400 text-[10px]">Status Tagihan:</div>
-                        <div class="font-bold text-white text-sm">
-                            Rp {{ number_format($transaction->grand_total, 0, ',', '.') }}
-                            <span class="text-xs ml-1 font-semibold uppercase
-                                {{ $transaction->payment_status === 'lunas' ? 'text-emerald-400' : 'text-rose-400' }}">
-                                ({{ $transaction->payment_status_label }})
-                            </span>
+                        <div class="text-slate-400 text-[10px]">Status Pembayaran:</div>
+                        <div class="font-bold text-sm uppercase {{ $transaction->payment_status === 'lunas' ? 'text-emerald-400' : 'text-rose-400' }}">
+                            {{ $transaction->payment_status_label }}
                         </div>
                     </div>
-
-                    <a href="{{ route('nota.public', $transaction->invoice_number) }}" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs border border-slate-600 inline-flex items-center transition">
-                        <i data-lucide="receipt" class="w-3.5 h-3.5 mr-1 text-blue-400"></i> Struk Digital
-                    </a>
+                    <div class="text-[11px] text-slate-400">
+                        Rincian biaya &amp; struk hanya ditampilkan untuk pemilik pesanan.
+                    </div>
                 </div>
             </div>
         @else

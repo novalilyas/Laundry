@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -90,6 +91,14 @@ class KasirController extends Controller
             ->limit(10)
             ->get();
 
+        // Pending customer accounts awaiting Kasir/Owner approval
+        $pendingCustomers = User::with('customer')
+            ->where('role', User::ROLE_PELANGGAN)
+            ->where('approval_status', 'pending')
+            ->whereNotNull('email_verified_at')
+            ->orderBy('created_at')
+            ->get();
+
         return compact(
             'todayOrdersCount',
             'todayCashCollected',
@@ -98,7 +107,8 @@ class KasirController extends Controller
             'countSiapAmbil',
             'countBelumLunas',
             'awaitingVerification',
-            'recentTransactions'
+            'recentTransactions',
+            'pendingCustomers'
         );
     }
 }

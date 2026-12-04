@@ -79,6 +79,61 @@
         </a>
     </div>
 
+    <!-- Section: Persetujuan Pendaftar Pelanggan Baru -->
+    <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h2 class="text-base font-bold text-white tracking-tight">Persetujuan Pendaftar Pelanggan Baru</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Tinjau akun pelanggan baru yang telah menyelesaikan verifikasi OTP email</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                {{ $pendingCustomers->count() }} Menunggu
+            </span>
+        </div>
+
+        @if($pendingCustomers->isEmpty())
+            <div class="text-center py-6 rounded-xl bg-slate-800/30 border border-slate-800 text-slate-500 text-xs">
+                Belum ada pendaftar pelanggan baru yang menunggu persetujuan.
+            </div>
+        @else
+            <div class="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-900/50 overflow-hidden">
+                @foreach($pendingCustomers as $applicant)
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-white text-sm">
+                                {{ $applicant->name }}
+                                <span class="text-[10px] ml-1 px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 uppercase">Pelanggan</span>
+                            </div>
+                            <div class="text-xs text-slate-400 mt-0.5">{{ $applicant->email }} · {{ $applicant->phone ?? '-' }}</div>
+                            @if($applicant->customer?->address)
+                                <div class="text-[11px] text-slate-500 mt-0.5">Alamat: {{ $applicant->customer->address }}</div>
+                            @endif
+                            <div class="text-[11px] text-emerald-400 mt-1">Email terverifikasi</div>
+                        </div>
+                        <div class="flex items-center space-x-2 shrink-0">
+                            <form method="POST" action="{{ route('kasir.customer-applications.update', $applicant) }}">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="approval_status" value="approved">
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                                    Setujui
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('kasir.customer-applications.update', $applicant) }}">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="approval_status" value="rejected">
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold transition">
+                                    Tolak
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     <!-- Section: Verifikasi Pembayaran Online Pelanggan -->
     <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg">
         <div class="flex items-center justify-between mb-4">

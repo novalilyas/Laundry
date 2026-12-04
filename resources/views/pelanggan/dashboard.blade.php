@@ -1,28 +1,10 @@
 @extends('layouts.app')
 
 @section('title', 'Cucian & Pesanan Saya')
+@section('suppress_welcome_flash', '1')
 
 @section('content')
 <div class="space-y-6">
-    <!-- Welcome Header & Live Polling Status Indicator -->
-    <div class="bg-gradient-to-r from-blue-900/40 via-indigo-900/30 to-slate-900/60 border border-blue-500/30 rounded-3xl p-6 shadow-xl backdrop-blur-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <span class="text-xs font-bold uppercase tracking-widest text-blue-400">Portal Pelanggan</span>
-                <h2 class="text-xl sm:text-2xl font-black text-white tracking-tight mt-0.5">
-                    Halo, {{ $user->name }}!
-                </h2>
-                <p class="text-xs text-slate-300 mt-1">Pantau perkembangan cucian Anda secara langsung (real-time) dan selesaikan tagihan via web.</p>
-            </div>
-
-            <!-- Live Connection / Polling Badge -->
-            <div id="live-connection-badge" class="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-xs shrink-0 self-start sm:self-center">
-                <span id="live-connection-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="live-connection-text" class="text-slate-300 font-medium">Auto-Refresh Live Polling (8s)</span>
-            </div>
-        </div>
-    </div>
-
     <!-- Active Orders Section (Real-Time Container) -->
     <div>
         <div class="flex items-center justify-between mb-4">
@@ -164,8 +146,6 @@
     (function () {
         const container = document.getElementById('active-orders-container');
         const countBadge = document.getElementById('active-count-badge');
-        const statusDot = document.getElementById('live-connection-dot');
-        const statusText = document.getElementById('live-connection-text');
 
         const esc = (v) => window.KleanRealtime
             ? window.KleanRealtime.escapeHtml(v)
@@ -321,17 +301,6 @@
         function setupRealtime() {
             if (subscribed || !window.KleanRealtime) return;
             subscribed = true;
-
-            window.KleanRealtime.onConnectionChange((state) => {
-                if (!statusText || !statusDot) return;
-                if (state === 'connected') {
-                    statusText.textContent = 'Real-Time Live (WebSocket)';
-                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
-                } else {
-                    statusText.textContent = 'Auto-Refresh Live Polling (8s)';
-                    statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-                }
-            });
 
             const userId = document.querySelector('meta[name="auth-user-id"]')?.getAttribute('content');
             if (userId) {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CustomerApprovalController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\KasirController;
 use App\Http\Controllers\LaporanController;
@@ -39,11 +40,14 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
-    Route::get('/karyawan/register', [AuthController::class, 'showEmployeeRegister'])->name('karyawan.register');
-    Route::post('/karyawan/register', [AuthController::class, 'registerEmployee'])->name('karyawan.register.submit');
     Route::get('/verifikasi-email', [AuthController::class, 'showOtp'])->name('otp.show');
     Route::post('/verifikasi-email', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1')->name('otp.verify');
     Route::post('/verifikasi-email/kirim-ulang', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1')->name('otp.resend');
+});
+
+// Pendaftaran karyawan publik ditutup total (404 untuk GET & POST)
+Route::match(['get', 'post'], '/karyawan/register', static function () {
+    return response()->view('errors.404', [], 404);
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
@@ -58,10 +62,15 @@ Route::prefix('pembayaran/midtrans')->name('midtrans.')->middleware('auth')->gro
         ->name('status');
 });
 
+// Endpoint JSON khusus Owner untuk polling daftar persetujuan (403 bagi non-Owner & tamu)
+Route::get('/owner/pendaftar-karyawan/data', [StaffApprovalController::class, 'data'])
+    ->name('owner.staff-applications.data');
+
 // --- 1. Role: OWNER (Fokus Keuangan, Layanan, Karyawan) ---
 Route::prefix('owner')->name('owner.')->middleware(['auth', 'role:owner'])->group(function () {
     Route::get('/pendaftar-karyawan', [StaffApprovalController::class, 'index'])->name('staff-applications.index');
     Route::patch('/pendaftar-karyawan/{user}', [StaffApprovalController::class, 'update'])->name('staff-applications.update');
+    Route::patch('/pendaftar-pelanggan/{user}', [CustomerApprovalController::class, 'update'])->name('customer-applications.update');
     Route::get('/dashboard', [OwnerController::class, 'dashboard'])->name('dashboard');
 
     // CRUD Karyawan (Kasir & Petugas)
@@ -89,6 +98,7 @@ Route::prefix('owner')->name('owner.')->middleware(['auth', 'role:owner'])->grou
 // --- 2. Role: KASIR (Front Office, POS, Struk & Verifikasi) ---
 Route::prefix('kasir')->name('kasir.')->middleware(['auth', 'role:kasir'])->group(function () {
     Route::get('/dashboard', [KasirController::class, 'dashboard'])->name('dashboard');
+    Route::patch('/pendaftar-pelanggan/{user}', [CustomerApprovalController::class, 'update'])->name('customer-applications.update');
 
     // POS & Transaksi
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');

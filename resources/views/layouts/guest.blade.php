@@ -24,23 +24,29 @@
                 </div>
             </a>
 
-            <div class="flex items-center space-x-3 text-sm">
-                <a href="{{ route('tracking.index') }}" class="px-3 py-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition">
-                    Cek Resi
-                </a>
-                @if(Auth::check())
-                    <a href="{{ route('login') }}" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition shadow-lg shadow-blue-600/30">
-                        Dashboard
+            @if(View::hasSection('header_actions'))
+                <div class="flex items-center space-x-3 text-sm">
+                    @yield('header_actions')
+                </div>
+            @elseif(!View::hasSection('minimal_header'))
+                <div class="flex items-center space-x-3 text-sm">
+                    <a href="{{ route('tracking.index') }}" class="px-3 py-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                        Cek Resi
                     </a>
-                @else
-                    <a href="{{ route('login') }}" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition">
-                        Masuk
-                    </a>
-                    <a href="{{ route('register') }}" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition shadow-lg shadow-blue-600/30">
-                        Daftar
-                    </a>
-                @endif
-            </div>
+                    @if(Auth::check())
+                        <a href="{{ route('login') }}" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition shadow-lg shadow-blue-600/30">
+                            Dashboard
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition">
+                            Masuk
+                        </a>
+                        <a href="{{ route('register') }}" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition shadow-lg shadow-blue-600/30">
+                            Daftar
+                        </a>
+                    @endif
+                </div>
+            @endif
         </div>
     </header>
 

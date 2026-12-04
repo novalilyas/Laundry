@@ -18,21 +18,20 @@ class AuthController extends Controller
 {
     public function showLogin(): View|RedirectResponse
     {
-        return $this->loginPage(false);
+        if (Auth::check()) {
+            return $this->redirectBasedOnRole(Auth::user()->role);
+        }
+
+        return view('auth.login');
     }
 
     public function showEmployeeLogin(): View|RedirectResponse
-    {
-        return $this->loginPage(true);
-    }
-
-    private function loginPage(bool $employee): View|RedirectResponse
     {
         if (Auth::check()) {
             return $this->redirectBasedOnRole(Auth::user()->role);
         }
 
-        return view('auth.login', ['employee' => $employee]);
+        return view('auth.karyawan-login');
     }
 
     public function login(Request $request): RedirectResponse
@@ -80,13 +79,17 @@ class AuthController extends Controller
 
         if ($user->approval_status === 'pending') {
             return back()->withInput($request->only('email', 'remember'))->withErrors([
-                'email' => 'Email terverifikasi. Akun karyawan Anda masih menunggu persetujuan Owner.',
+                'email' => $isEmployee
+                    ? 'Email terverifikasi. Akun karyawan Anda masih menunggu persetujuan Owner.'
+                    : 'Email terverifikasi. Akun pelanggan Anda masih menunggu persetujuan Kasir atau Owner.',
             ]);
         }
 
         if ($user->approval_status === 'rejected') {
             return back()->withInput($request->only('email', 'remember'))->withErrors([
-                'email' => 'Pendaftaran akun karyawan Anda ditolak oleh Owner.',
+                'email' => $isEmployee
+                    ? 'Pendaftaran akun karyawan Anda ditolak oleh Owner.'
+                    : 'Pendaftaran akun pelanggan Anda ditolak oleh Kasir atau Owner.',
             ]);
         }
 
@@ -99,31 +102,16 @@ class AuthController extends Controller
 
     public function showRegister(): View|RedirectResponse
     {
-        return $this->registrationPage('customer');
-    }
-
-    public function showEmployeeRegister(): View|RedirectResponse
-    {
-        return $this->registrationPage('employee');
-    }
-
-    private function registrationPage(string $type): View|RedirectResponse
-    {
         if (Auth::check()) {
             return $this->redirectBasedOnRole(Auth::user()->role);
         }
 
-        return view('auth.register', ['type' => $type]);
+        return view('auth.register');
     }
 
     public function register(Request $request): RedirectResponse
     {
         return $this->createAccount($request, User::ROLE_PELANGGAN);
-    }
-
-    public function registerEmployee(Request $request): RedirectResponse
-    {
-        return $this->createAccount($request, 'employee');
     }
 
     private function createAccount(Request $request, string $role): RedirectResponse
@@ -152,7 +140,7 @@ class AuthController extends Controller
                     'password' => Hash::make($validated['password']),
                     'role' => $accountRole,
                     'is_active' => true,
-                    'approval_status' => $accountRole === User::ROLE_PELANGGAN ? 'approved' : 'pending',
+                    'approval_status' => 'pending',
                 ]);
 
                 if ($accountRole === User::ROLE_PELANGGAN) {
@@ -213,10 +201,14 @@ class AuthController extends Controller
         $request->session()->forget('pending_otp_user_id');
 
         if ($user->role === User::ROLE_PELANGGAN) {
-            Auth::login($user);
-            $request->session()->regenerate();
+            if ($user->approval_status === 'approved') {
+                Auth::login($user);
+                $request->session()->regenerate();
 
-            return redirect()->route('pelanggan.dashboard')->with('success', 'Email berhasil diverifikasi. Selamat datang di Klean Glass Laundry.');
+                return redirect()->route('pelanggan.dashboard')->with('success', 'Email berhasil diverifikasi. Selamat datang di Klean Glass Laundry.');
+            }
+
+            return redirect()->route('login')->with('success', 'Email berhasil diverifikasi. Akun pelanggan Anda sedang menunggu persetujuan Kasir atau Owner.');
         }
 
         return redirect()->route('karyawan.login')->with('success', 'Email berhasil diverifikasi. Akun menunggu persetujuan Owner.');
@@ -255,11 +247,16 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $role = Auth::user()?->role;
+        $isEmployee = in_array($role, [User::ROLE_OWNER, User::ROLE_KASIR, User::ROLE_PETUGAS], true);
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('success', 'Anda telah berhasil logout.');
+        $targetRoute = $isEmployee ? 'karyawan.login' : 'login';
+
+        return redirect()->route($targetRoute)->with('success', 'Anda telah berhasil logout.');
     }
 
     protected function redirectBasedOnRole(string $role): RedirectResponse

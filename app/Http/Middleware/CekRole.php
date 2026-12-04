@@ -29,7 +29,7 @@ class CekRole
 
         $user = Auth::user();
 
-        if (!$user->is_active) {
+        if (!$user->is_active || in_array($user->approval_status, ['pending', 'rejected'], true)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -37,11 +37,11 @@ class CekRole
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Akun Anda dinonaktifkan.',
+                    'message' => 'Akun Anda belum aktif atau belum disetujui.',
                 ], 403);
             }
 
-            return redirect()->route('login')->with('error', 'Akun Anda dinonaktifkan. Hubungi Owner.');
+            return redirect()->route('login')->with('error', 'Akun Anda belum aktif atau belum disetujui.');
         }
 
         if (empty($roles)) {

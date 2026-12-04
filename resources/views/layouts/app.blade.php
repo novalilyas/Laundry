@@ -113,11 +113,13 @@
                     </a>
                 @endif
 
-                <div class="pt-4 pb-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3">Tautan Eksternal</div>
-                <a href="{{ route('tracking.index') }}" target="_blank" class="flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800/80 hover:text-white transition-all">
-                    <i data-lucide="search" class="w-4 h-4 mr-3"></i>
-                    Tracking Publik
-                </a>
+                @if(Auth::user()->role !== 'pelanggan')
+                    <div class="pt-4 pb-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3">Tautan Eksternal</div>
+                    <a href="{{ route('tracking.index') }}" class="flex items-center px-3 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('tracking.index') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:bg-slate-800/80 hover:text-white' }}">
+                        <i data-lucide="search" class="w-4 h-4 mr-3"></i>
+                        Tracking Publik
+                    </a>
+                @endif
             </nav>
 
             <!-- User Info & Logout -->
@@ -166,8 +168,12 @@
             </header>
 
             <!-- Flash Notifications -->
+            @php
+                $suppressWelcomeFlash = View::hasSection('suppress_welcome_flash')
+                    && str_starts_with((string) session('success'), 'Selamat datang');
+            @endphp
             <div class="px-4 sm:px-6 pt-4">
-                @if(session('success'))
+                @if(session('success') && ! $suppressWelcomeFlash)
                     <div class="flex items-center p-4 mb-3 rounded-2xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-sm shadow-lg backdrop-blur-md">
                         <i data-lucide="check-circle" class="w-5 h-5 mr-3 text-emerald-400 shrink-0"></i>
                         <span>{{ session('success') }}</span>
